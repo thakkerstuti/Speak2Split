@@ -173,6 +173,8 @@ export const notificationsApi = {
   list: () => api.get<Notification[]>("/notifications").then((r) => r.data),
   markRead: (id: string) => api.post(`/notifications/${id}/read`).then((r) => r.data),
   markAllRead: () => api.post("/notifications/read-all").then((r) => r.data),
+  /** Sends a test email to your own address so you can check the server's email setup. */
+  testEmail: () => api.post<{ ok: true; to: string; transport: string }>("/notifications/test-email").then((r) => r.data),
   getPreferences: () => api.get<NotificationPreference[]>("/notifications/preferences").then((r) => r.data),
   setPreference: (input: { type: string; channel: string; enabled: boolean }) =>
     api.put("/notifications/preferences", input).then((r) => r.data),

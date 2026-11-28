@@ -3,13 +3,13 @@ import { View, Text, StyleSheet, Alert, ScrollView } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import Constants from "expo-constants";
-import { Bell, FileDown, Users, Mic, LogOut, ChevronRight, Contact2 } from "lucide-react-native";
+import { Bell, FileDown, Users, Mic, LogOut, ChevronRight, Contact2, Mail } from "lucide-react-native";
 import { useAuthStore } from "../../store/auth-store";
 import { colors, spacing, radius, fonts, setThemePreference, ThemePreference, useTheme, themed } from "../../lib/theme";
 import { Avatar, Button, Card, Chip, ListRow, ScreenHeader } from "../../components/ui";
 import { useToast } from "../../components/Toast";
 import { FadeIn, GradientCard } from "../../components/motion";
-import { groupsApi, contactsApi } from "../../lib/api";
+import { groupsApi, contactsApi, notificationsApi } from "../../lib/api";
 
 const THEME_OPTIONS: { id: ThemePreference; label: string }[] = [
   { id: "system", label: "Match phone" },
@@ -28,6 +28,20 @@ export default function ProfileScreen() {
   const user = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
   const { preference: theme } = useTheme();
+  const toast = useToast();
+  const [testingEmail, setTestingEmail] = useState(false);
+  const sendTestEmail = async () => {
+    if (testingEmail) return;
+    setTestingEmail(true);
+    try {
+      const r = await notificationsApi.testEmail();
+      toast.success("Test email sent", `Check ${r.to} — also look in Spam the first time.`);
+    } catch (err: any) {
+      toast.error("Email isn't working yet", err?.response?.data?.error ?? "Couldn't reach the server.");
+    } finally {
+      setTestingEmail(false);
+    }
+  };
   const chooseTheme = (id: ThemePreference) => setThemePreference(id);
   const groupsQuery = useQuery({ queryKey: ["groups"], queryFn: groupsApi.list });
   const peopleQuery = useQuery({ queryKey: ["contacts"], queryFn: contactsApi.list });
@@ -89,6 +103,13 @@ export default function ProfileScreen() {
             subtitle="Open a group and tap the download icon"
             right={chevron}
             onPress={() => router.push("/(tabs)/groups")}
+          />
+          <ListRow
+            left={icon(Mail)}
+            title={testingEmail ? "Sending test email…" : "Send me a test email"}
+            subtitle="Check that email updates for People work"
+            right={chevron}
+            onPress={sendTestEmail}
             last
           />
         </Card>

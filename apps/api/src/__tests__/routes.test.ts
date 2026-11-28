@@ -425,6 +425,43 @@ describe("emails to guest members (free Gmail SMTP)", () => {
   });
 });
 
+describe("POST /notifications/test-email", () => {
+  beforeEach(() => {
+    mockSendMail.mockClear();
+    resetMailer();
+    process.env.SMTP_USER = "speak2split.app@gmail.com";
+    process.env.SMTP_PASS = "app-password";
+  });
+  afterEach(() => {
+    delete process.env.SMTP_USER;
+    delete process.env.SMTP_PASS;
+  });
+
+  it("sends a test email to your own address, then rate-limits", async () => {
+    const a = mkUser("Stuti");
+    const r = await call("POST", "/notifications/test-email", a);
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ ok: true, to: "stuti@test.io", transport: "smtp" });
+    expect(mockSendMail.mock.calls[0][0].to).toBe("stuti@test.io");
+    expect((await call("POST", "/notifications/test-email", a)).status).toBe(429);
+  });
+
+  it("says clearly when email isn't set up", async () => {
+    delete process.env.SMTP_USER;
+    const r = await call("POST", "/notifications/test-email", mkUser("Bela"));
+    expect(r.status).toBe(503);
+    expect(r.body.code).toBe("EMAIL_OFF");
+  });
+
+  it("returns the provider's error (redacted) when sending fails", async () => {
+    mockSendMail.mockRejectedValueOnce(new Error("connect ETIMEDOUT 1.2.3.4:465"));
+    const r = await call("POST", "/notifications/test-email", mkUser("Kiran"));
+    expect(r.status).toBe(502);
+    expect(r.body.error).toMatch(/Render's free plan blocks it/);
+    expect(r.body.error).not.toContain("app-password");
+  });
+});
+
 describe("explicit add-member by userId", () => {
   it("refuses to add a stranger by id", async () => {
     const a = mkUser("Arjun");
