@@ -3,19 +3,69 @@
     "name": "Speak2Split",
     "slug": "speak2split",
     "owner": "stuti21",
-    "scheme": "speak2split",
+    "scheme": [
+      "speak2split",
+      "com.stuti21.speak2split"
+    ],
     "version": "0.1.0",
     "orientation": "portrait",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "light",
+    "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#1E1B4B"
+    },
+    "androidStatusBar": {
+      "backgroundColor": "#F8FAFD",
+      "barStyle": "dark-content"
+    },
     "plugins": [
-      "expo-router"
+      "expo-router",
+      "expo-font",
+      "expo-secure-store",
+      "expo-apple-authentication",
+      [
+        "expo-av",
+        {
+          "microphonePermission": "Speak2Split uses the microphone so you can add expenses by voice."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Speak2Split needs your photos so you can scan a receipt from your gallery.",
+          "cameraPermission": "Speak2Split uses the camera so you can scan a receipt."
+        }
+      ],
+      [
+        "expo-contacts",
+        {
+          "contactsPermission": "Speak2Split reads your contacts so you can split expenses with the people you know."
+        }
+      ]
     ],
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.speak2split.app"
+      "bundleIdentifier": "com.speak2split.app",
+      "usesAppleSignIn": true
     },
     "android": {
-      "package": "com.stuti21.speak2split"
+      "package": "com.stuti21.speak2split",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#1E3A9E"
+      },
+      "permissions": [
+        "android.permission.INTERNET",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.CAMERA",
+        "android.permission.READ_CONTACTS",
+        "android.permission.WRITE_CONTACTS",
+        "android.permission.VIBRATE"
+      ],
+      "softwareKeyboardLayoutMode": "resize"
     },
     "extra": {
       "router": {

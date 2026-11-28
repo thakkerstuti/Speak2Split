@@ -46,3 +46,7 @@ yarn-error.log*
 Thumbs.db
 .vscode/
 .idea/
+
+# Native projects are generated from apps/mobile/app.json (Expo prebuild / EAS)
+apps/mobile/android/
+apps/mobile/ios/

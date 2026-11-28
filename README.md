@@ -155,6 +155,13 @@ npm run dev:mobile
 ```
 *(Scan the QR code with Expo Go on Android/iOS or press `a` for Android Emulator)*
 
+**Build the Android APK:**
+```bash
+cd apps/mobile
+eas build --platform android --profile preview
+```
+The `android/` folder is **not** committed. EAS generates it from `apps/mobile/app.json` on every build, so permissions, icons, splash and URL schemes live in `app.json`. To build locally, run `npx expo prebuild --platform android` first (the generated folder is git-ignored).
+
 ---
 
 ## 🤖 AI Service Layer (speech, expense parsing, receipts)
