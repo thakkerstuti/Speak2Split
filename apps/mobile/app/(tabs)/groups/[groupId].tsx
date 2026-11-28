@@ -11,6 +11,8 @@ import { useGroupRealtime } from "../../../lib/useGroupRealtime";
 import { colors, spacing, radius, fonts, shadows } from "../../../lib/theme";
 import { formatINR, formatShortDate, firstName } from "../../../lib/format";
 import { Avatar, Button, Card, CategoryIcon, Chip, EmptyState, IconButton, ScreenHeader, SectionHeader, Sheet, Skeleton } from "../../../components/ui";
+import { CountUp, FadeIn, GradientCard, PressableScale } from "../../../components/motion";
+import { haptic } from "../../../lib/haptics";
 
 const METHODS = [
   { id: "UPI", label: "UPI" },
@@ -69,6 +71,7 @@ export default function GroupDetailScreen() {
       throw new Error(`"${input}" isn't in your People yet. Add them on the People screen (name + phone), then add them here.`);
     },
     onSuccess: () => {
+      haptic.success();
       queryClient.invalidateQueries({ queryKey: ["group", groupId] });
       setAddMemberOpen(false);
       setMemberEmail("");
@@ -85,6 +88,7 @@ export default function GroupDetailScreen() {
       return created;
     },
     onSuccess: () => {
+      haptic.success();
       setSettling(null);
       refreshAll();
     },
@@ -139,29 +143,25 @@ export default function GroupDetailScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
       >
         {/* Balance */}
-        <View
-          style={[
-            styles.balanceCard,
-            { backgroundColor: myBalance > 0.009 ? colors.positiveSoft : myBalance < -0.009 ? colors.negativeSoft : colors.card },
-          ]}
-        >
-          <Text style={styles.balanceLabel}>YOUR BALANCE</Text>
-          {balancesQuery.isLoading ? (
-            <Skeleton width={140} height={34} style={{ marginTop: 8 }} />
-          ) : (
-            <Text
-              style={[
-                styles.balanceAmount,
-                { color: myBalance > 0.009 ? colors.positiveDark : myBalance < -0.009 ? colors.negativeDark : colors.textPrimary },
-              ]}
-            >
-              {Math.abs(myBalance) < 0.01 ? "All settled" : formatINR(Math.abs(myBalance))}
-            </Text>
-          )}
-          {Math.abs(myBalance) >= 0.01 ? (
-            <Text style={styles.balanceCaption}>{myBalance > 0 ? "you are owed in total" : "you owe in total"}</Text>
-          ) : null}
-        </View>
+        <FadeIn index={0}>
+          <GradientCard
+            colors={myBalance > 0.009 ? ["#10B981", "#047857"] : myBalance < -0.009 ? ["#F87171", "#B91C1C"] : ["#2563EB", "#1E1B4B"]}
+          >
+            <Text style={styles.balanceLabel}>YOUR BALANCE IN THIS GROUP</Text>
+            {balancesQuery.isLoading ? (
+              <Skeleton width={140} height={34} style={{ marginTop: 8, backgroundColor: "rgba(255,255,255,0.2)" }} />
+            ) : Math.abs(myBalance) < 0.01 ? (
+              <Text style={styles.balanceAmount}>All settled ✨</Text>
+            ) : (
+              <CountUp value={Math.abs(myBalance)} format={(n) => formatINR(n)} style={styles.balanceAmount} />
+            )}
+            {Math.abs(myBalance) >= 0.01 ? (
+              <Text style={styles.balanceCaption}>{myBalance > 0 ? "you are owed in total" : "you owe in total"}</Text>
+            ) : (
+              <Text style={styles.balanceCaption}>Nobody owes you and you owe nobody</Text>
+            )}
+          </GradientCard>
+        </FadeIn>
 
         <View style={styles.actionsRow}>
           <Button label="Add by voice" icon={Mic} onPress={speak} full={false} style={{ flex: 1 }} />
@@ -169,10 +169,25 @@ export default function GroupDetailScreen() {
         </View>
 
         <View style={styles.toolsRow}>
-          <Chip icon={ShoppingCart} label="Shopping" onPress={() => router.push({ pathname: "/(tabs)/groups/shopping-list", params: { groupId } })} />
-          <Chip icon={LayoutTemplate} label="Templates" onPress={() => router.push({ pathname: "/(tabs)/groups/templates", params: { groupId } })} />
-          <Chip icon={Repeat} label="Recurring" onPress={() => router.push({ pathname: "/(tabs)/groups/recurring", params: { groupId } })} />
-          <Chip icon={FileText} label="Documents" onPress={() => router.push({ pathname: "/(tabs)/groups/documents", params: { groupId } })} />
+          {[
+            { icon: Repeat, label: "Recurring", path: "/(tabs)/groups/recurring", tint: colors.primary, bg: colors.primaryLight },
+            { icon: ShoppingCart, label: "Shopping", path: "/(tabs)/groups/shopping-list", tint: colors.positiveDark, bg: colors.positiveSoft },
+            { icon: LayoutTemplate, label: "Templates", path: "/(tabs)/groups/templates", tint: colors.purple, bg: colors.purpleSoft },
+            { icon: FileText, label: "Docs", path: "/(tabs)/groups/documents", tint: colors.orange, bg: colors.orangeSoft },
+          ].map((t) => (
+            <PressableScale
+              key={t.label}
+              style={styles.toolTile}
+              onPress={() => router.push({ pathname: t.path as any, params: { groupId } })}
+              accessibilityRole="button"
+              accessibilityLabel={t.label}
+            >
+              <View style={[styles.toolIcon, { backgroundColor: t.bg }]}>
+                <t.icon color={t.tint} size={18} strokeWidth={2.4} />
+              </View>
+              <Text style={styles.toolLabel}>{t.label}</Text>
+            </PressableScale>
+          ))}
         </View>
 
         {/* Settle up */}
@@ -244,7 +259,8 @@ export default function GroupDetailScreen() {
               const diff = myPaid - myShare;
               const payerName = e.payers?.length > 1 ? `${e.payers.length} people` : nameOf(String(e.payers?.[0]?.userId));
               return (
-                <View key={e.id} style={[styles.expenseRow, i < expensesQuery.data.length - 1 && styles.divider]}>
+                <FadeIn key={e.id} index={i} step={40}>
+                <View style={[styles.expenseRow, i < expensesQuery.data.length - 1 && styles.divider]}>
                   <CategoryIcon category={e.category} size={42} />
                   <View style={{ flex: 1 }}>
                     <Text style={styles.expenseTitle} numberOfLines={1}>{e.title}</Text>
@@ -265,6 +281,7 @@ export default function GroupDetailScreen() {
                     )}
                   </View>
                 </View>
+                </FadeIn>
               );
             })
           )}
@@ -327,13 +344,25 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   body: { paddingHorizontal: spacing.lg, paddingBottom: 120 },
 
-  balanceCard: { borderRadius: radius.lg, padding: spacing.lg, borderWidth: 1, borderColor: colors.border, ...shadows.sm },
-  balanceLabel: { fontFamily: fonts.bold, fontSize: 11, color: colors.textMuted, letterSpacing: 0.8 },
-  balanceAmount: { fontFamily: fonts.extrabold, fontSize: 32, marginTop: 6, letterSpacing: -1 },
-  balanceCaption: { fontFamily: fonts.medium, fontSize: 13, color: colors.textSecondary, marginTop: 2 },
+  balanceLabel: { fontFamily: fonts.bold, fontSize: 11, color: "rgba(255,255,255,0.8)", letterSpacing: 1 },
+  balanceAmount: { fontFamily: fonts.extrabold, fontSize: 34, marginTop: 6, letterSpacing: -1, color: colors.onDark },
+  balanceCaption: { fontFamily: fonts.medium, fontSize: 13, color: "rgba(255,255,255,0.85)", marginTop: 2 },
 
   actionsRow: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.md },
-  toolsRow: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, marginTop: spacing.md },
+  toolsRow: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.md },
+  toolTile: {
+    flex: 1,
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: colors.card,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingVertical: 12,
+    ...shadows.sm,
+  },
+  toolIcon: { width: 36, height: 36, borderRadius: 12, alignItems: "center", justifyContent: "center" },
+  toolLabel: { fontFamily: fonts.semibold, fontSize: 12, color: colors.textPrimary },
 
   settledRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingVertical: spacing.md },
   settledText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.textSecondary },
