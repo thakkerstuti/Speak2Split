@@ -1,13 +1,21 @@
+import { useState } from "react";
 import { View, Text, StyleSheet, Alert, ScrollView } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import Constants from "expo-constants";
 import { Bell, FileDown, Users, Mic, LogOut, ChevronRight, Contact2 } from "lucide-react-native";
 import { useAuthStore } from "../../store/auth-store";
-import { colors, spacing, radius, fonts } from "../../lib/theme";
-import { Avatar, Button, Card, ListRow, ScreenHeader } from "../../components/ui";
+import { colors, spacing, radius, fonts, themePreference, setThemePreference, ThemePreference } from "../../lib/theme";
+import { Avatar, Button, Card, Chip, ListRow, ScreenHeader } from "../../components/ui";
+import { useToast } from "../../components/Toast";
 import { FadeIn, GradientCard } from "../../components/motion";
 import { groupsApi, contactsApi } from "../../lib/api";
+
+const THEME_OPTIONS: { id: ThemePreference; label: string }[] = [
+  { id: "system", label: "Match phone" },
+  { id: "light", label: "Light" },
+  { id: "dark", label: "Dark" },
+];
 
 const PROVIDER_LABELS: Record<string, string> = {
   EMAIL: "Email",
@@ -19,6 +27,13 @@ export default function ProfileScreen() {
   const router = useRouter();
   const user = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
+  const toast = useToast();
+  const [theme, setTheme] = useState<ThemePreference>(themePreference);
+  const chooseTheme = (id: ThemePreference) => {
+    setTheme(id);
+    setThemePreference(id);
+    if (id !== themePreference) toast.info("Theme saved", "Close and reopen Speak2Split to see it.");
+  };
   const groupsQuery = useQuery({ queryKey: ["groups"], queryFn: groupsApi.list });
   const peopleQuery = useQuery({ queryKey: ["contacts"], queryFn: contactsApi.list });
 
@@ -83,6 +98,15 @@ export default function ProfileScreen() {
           />
         </Card>
 
+        <Card style={{ marginTop: spacing.md }}>
+          <Text style={styles.sectionTitle}>Appearance</Text>
+          <View style={styles.themeRow}>
+            {THEME_OPTIONS.map((o) => (
+              <Chip key={o.id} label={o.label} selected={theme === o.id} onPress={() => chooseTheme(o.id)} />
+            ))}
+          </View>
+        </Card>
+
         <Card style={styles.tipCard}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
             {icon(Mic, colors.primary, colors.onDark)}
@@ -126,6 +150,8 @@ const styles = StyleSheet.create({
   statDivider: { width: 1, height: 28, backgroundColor: "rgba(255,255,255,0.2)" },
   listCard: { marginTop: spacing.md, paddingHorizontal: spacing.md },
   rowIcon: { width: 38, height: 38, borderRadius: 12, alignItems: "center", justifyContent: "center" },
+  sectionTitle: { fontFamily: fonts.bold, fontSize: 16, color: colors.textPrimary },
+  themeRow: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, marginTop: spacing.sm + 2 },
   tipCard: { marginTop: spacing.md, backgroundColor: colors.primaryLight, borderColor: colors.primaryMuted },
   tipTitle: { fontFamily: fonts.bold, fontSize: 16, color: colors.primaryDeep },
   tipText: { fontFamily: fonts.medium, fontSize: 13, color: colors.primaryDeep, lineHeight: 21, marginTop: spacing.sm },

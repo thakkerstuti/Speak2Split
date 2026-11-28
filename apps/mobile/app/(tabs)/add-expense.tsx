@@ -37,6 +37,9 @@ import { colors, spacing, radius, fonts, shadows } from "../../lib/theme";
 import { CATEGORIES, categoryMeta, equalShares, firstName, formatINR, normalizeCategory } from "../../lib/format";
 import { planSplit, payersMatchTotal, SplitState, SplitProblem } from "../../lib/split";
 import { Avatar, Button, Card, Chip, ScreenHeader, Sheet } from "../../components/ui";
+import { SuccessBurst, FadeIn } from "../../components/motion";
+import { useToast } from "../../components/Toast";
+import { haptic } from "../../lib/haptics";
 
 type Mode = "voice" | "receipt" | "manual";
 
@@ -273,6 +276,7 @@ function VoiceFlow({
   onSaved: (groupId: string) => void;
 }) {
   const router = useRouter();
+  const toast = useToast();
   const [phase, setPhase] = useState<VoicePhase>("idle");
   const [transcript, setTranscript] = useState("");
   const [typed, setTyped] = useState("");
@@ -298,7 +302,7 @@ function VoiceFlow({
   const [groupSheet, setGroupSheet] = useState(false);
   const [payerSheet, setPayerSheet] = useState(false);
   const [addPersonFor, setAddPersonFor] = useState<string | null>(null);
-  const [saved, setSaved] = useState<{ title: string; amount: number; groupName: string; groupId: string } | null>(null);
+  const [saved, setSaved] = useState<{ id?: string; title: string; amount: number; groupName: string; groupId: string } | null>(null);
 
   const parseSeq = useRef(0);
 
@@ -410,6 +414,7 @@ function VoiceFlow({
   });
 
   const startListening = useCallback(() => {
+    haptic.tap();
     parseSeq.current++;
     setParseError(null);
     setResult(null);
@@ -582,11 +587,12 @@ function VoiceFlow({
 
   const createMutation = useMutation({
     mutationFn: (input: CreateExpenseInput) => expensesApi.create(input),
-    onSuccess: (_d, input) => {
+    onSuccess: (d: any, input) => {
       onSaved(input.groupId);
       const groupName = groups.find((g) => g.id === input.groupId)?.name ?? result?.groupName ?? "your group";
-      setSaved({ title: input.title, amount: input.amount, groupName, groupId: input.groupId });
+      setSaved({ id: d?.id, title: input.title, amount: input.amount, groupName, groupId: input.groupId });
       setPhase("saved");
+      haptic.success();
     },
     onError: (err: any) => Alert.alert("Couldn't save", err?.response?.data?.error ?? "Please try again."),
   });
@@ -622,13 +628,13 @@ function VoiceFlow({
   if (phase === "saved" && saved) {
     return (
       <ScrollView contentContainerStyle={styles.body}>
-        <Card style={{ alignItems: "center", paddingVertical: spacing.xl }}>
-          <View style={styles.successBadge}>
-            <Check color={colors.onDark} size={34} strokeWidth={3} />
-          </View>
-          <Text style={styles.successAmount}>{formatINR(saved.amount)}</Text>
-          <Text style={styles.bigTitle}>{saved.title}</Text>
-          <Text style={[styles.mutedCenter, { marginTop: 4 }]}>Added to {saved.groupName}</Text>
+        <Card style={{ alignItems: "center", paddingTop: spacing.md, paddingBottom: spacing.xl }}>
+          <SuccessBurst size={72} />
+          <FadeIn delay={250} style={{ alignItems: "center", marginTop: -spacing.md }}>
+            <Text style={styles.successAmount}>{formatINR(saved.amount)}</Text>
+            <Text style={styles.bigTitle}>{saved.title}</Text>
+            <Text style={[styles.mutedCenter, { marginTop: 4 }]}>Added to {saved.groupName} · everyone's balance is updated</Text>
+          </FadeIn>
         </Card>
         <Button label="Add another" icon={Mic} onPress={startListening} style={{ marginTop: spacing.lg }} />
         <Button
@@ -637,6 +643,24 @@ function VoiceFlow({
           onPress={() => router.push(`/(tabs)/groups/${saved.groupId}`)}
           style={{ marginTop: spacing.sm }}
         />
+        {saved.id ? (
+          <Button
+            label="Undo — that was a mistake"
+            variant="ghost"
+            onPress={async () => {
+              try {
+                await expensesApi.remove(saved.id!);
+                onSaved(saved.groupId);
+                toast.info("Expense removed", `${saved.title} was deleted.`);
+                setSaved(null);
+                setPhase("idle");
+              } catch (err: any) {
+                toast.error("Couldn't undo", err?.response?.data?.error ?? "Please try again.");
+              }
+            }}
+            style={{ marginTop: spacing.xs }}
+          />
+        ) : null}
       </ScrollView>
     );
   }
@@ -731,7 +755,7 @@ function VoiceFlow({
 
           {result.status === "needs_confirmation" ? (
             <View style={styles.confirmBanner} accessibilityRole="alert">
-              <AlertCircle color="#B45309" size={18} />
+              <AlertCircle color={colors.warningText} size={18} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.confirmBannerTitle}>Please check these details</Text>
                 <Text style={styles.confirmBannerText}>
@@ -751,7 +775,7 @@ function VoiceFlow({
                   <ChevronDown color={colors.textSecondary} size={18} />
                 </View>
                 {inference?.inferred ? (
-                  <Text style={[styles.inferenceText, inference.confidence === "low" && { color: "#B45309" }]}>
+                  <Text style={[styles.inferenceText, inference.confidence === "low" && { color: colors.warningText }]}>
                     {inference.confidence === "low" ? `Best guess · ${inference.reason}. Tap to change.` : inference.reason}
                   </Text>
                 ) : null}
@@ -830,12 +854,12 @@ function VoiceFlow({
               <Text style={styles.label}>PAID BY</Text>
               <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm, marginTop: 6 }}>
                 {validMultiPayers ? (
-                  <Text style={[styles.paidByName, !!payerProblem && { color: "#B45309" }]}>
+                  <Text style={[styles.paidByName, !!payerProblem && { color: colors.warningText }]}>
                     {validMultiPayers.map((p) => `${firstName(nameOf(p.userId))} ${formatINR(p.amountPaid)}`).join(" · ")}
                   </Text>
                 ) : (
                   <>
-                    <Avatar name={nameOf(effectivePayerId)} size={26} />
+                    <Avatar name={effectivePayerId === myId ? useAuthStore.getState().user?.displayName : nameOf(effectivePayerId)} size={26} />
                     <Text style={styles.paidByName}>{nameOf(effectivePayerId)}</Text>
                     <ChevronDown color={colors.textSecondary} size={16} />
                   </>
@@ -870,7 +894,7 @@ function VoiceFlow({
 
             {splitProblem ? (
               <View style={styles.splitWarn}>
-                <AlertCircle color="#B45309" size={16} />
+                <AlertCircle color={colors.warningText} size={16} />
                 <Text style={styles.splitWarnText}>{splitProblem}</Text>
               </View>
             ) : droppedNote ? (
@@ -976,6 +1000,8 @@ function FormFlow({
   onSaved: (groupId: string) => void;
 }) {
   const router = useRouter();
+  const toast = useToast();
+  const [done, setDone] = useState<{ id?: string; title: string; amount: number; groupId: string; groupName: string } | null>(null);
   const [groupId, setGroupId] = useState<string | null>(initialGroupId);
   useEffect(() => {
     if (!groupId && initialGroupId) setGroupId(initialGroupId);
@@ -1020,14 +1046,18 @@ function FormFlow({
 
   const createMutation = useMutation({
     mutationFn: (input: CreateExpenseInput) => expensesApi.create(input),
-    onSuccess: (_d, input) => {
+    onSuccess: (d: any, input) => {
       onSaved(input.groupId);
-      Alert.alert("Expense added", `${input.title} · ${formatINR(input.amount)}`, [
-        { text: "Add another", onPress: () => { setTitle(""); setAmount(""); setScanned(null); } },
-        { text: "View group", onPress: () => router.push(`/(tabs)/groups/${input.groupId}`) },
-      ]);
+      toast.success("Expense added", `${input.title} · ${formatINR(input.amount)}`);
+      setDone({
+        id: d?.id,
+        title: input.title,
+        amount: input.amount,
+        groupId: input.groupId,
+        groupName: groups.find((g) => g.id === input.groupId)?.name ?? "your group",
+      });
     },
-    onError: (err: any) => Alert.alert("Couldn't save", err?.response?.data?.error ?? "Please try again."),
+    onError: (err: any) => toast.error("Couldn't save", err?.response?.data?.error ?? "Please try again."),
   });
 
   const save = () => {
@@ -1086,6 +1116,49 @@ function FormFlow({
   const showForm = kind === "manual" || !!scanned;
   const groupName = groups.find((g) => g.id === groupId)?.name ?? "Choose group";
 
+  if (done) {
+    return (
+      <ScrollView contentContainerStyle={styles.body}>
+        <Card style={{ alignItems: "center", paddingTop: spacing.md, paddingBottom: spacing.xl }}>
+          <SuccessBurst size={72} />
+          <FadeIn delay={250} style={{ alignItems: "center", marginTop: -spacing.md }}>
+            <Text style={styles.successAmount}>{formatINR(done.amount)}</Text>
+            <Text style={styles.bigTitle}>{done.title}</Text>
+            <Text style={[styles.mutedCenter, { marginTop: 4 }]}>Added to {done.groupName} · everyone's balance is updated</Text>
+          </FadeIn>
+        </Card>
+        <Button
+          label="Add another"
+          onPress={() => {
+            setDone(null);
+            setTitle("");
+            setAmount("");
+            setScanned(null);
+          }}
+          style={{ marginTop: spacing.lg }}
+        />
+        <Button label="View group" variant="secondary" onPress={() => router.push(`/(tabs)/groups/${done.groupId}`)} style={{ marginTop: spacing.sm }} />
+        {done.id ? (
+          <Button
+            label="Undo — that was a mistake"
+            variant="ghost"
+            onPress={async () => {
+              try {
+                await expensesApi.remove(done.id!);
+                onSaved(done.groupId);
+                toast.info("Expense removed", `${done.title} was deleted.`);
+                setDone(null);
+              } catch (err: any) {
+                toast.error("Couldn't undo", err?.response?.data?.error ?? "Please try again.");
+              }
+            }}
+            style={{ marginTop: spacing.xs }}
+          />
+        ) : null}
+      </ScrollView>
+    );
+  }
+
   return (
     <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
       {kind === "receipt" && !scanned ? (
@@ -1106,9 +1179,9 @@ function FormFlow({
       ) : null}
 
       {scanned?.reviewMessage ? (
-        <View style={[styles.errorCard, { backgroundColor: colors.warningSoft, borderColor: "#FDE68A", marginBottom: spacing.md }]}>
-          <AlertCircle color="#B45309" size={18} />
-          <Text style={[styles.errorText, { color: "#92400E" }]}>{scanned.reviewMessage}</Text>
+        <View style={[styles.errorCard, { backgroundColor: colors.warningSoft, borderColor: colors.warningBorder, marginBottom: spacing.md }]}>
+          <AlertCircle color={colors.warningText} size={18} />
+          <Text style={[styles.errorText, { color: colors.warningTextStrong }]}>{scanned.reviewMessage}</Text>
         </View>
       ) : null}
 
@@ -1151,7 +1224,7 @@ function FormFlow({
             <Pressable style={styles.paidByRow} onPress={() => setPayerSheet(true)} disabled={people.length === 0}>
               <Text style={styles.label}>PAID BY</Text>
               <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm, marginTop: 6 }}>
-                <Avatar name={nameOf(payerId)} size={26} />
+                <Avatar name={payerId === myId ? useAuthStore.getState().user?.displayName : nameOf(payerId)} size={26} />
                 <Text style={styles.paidByName}>{nameOf(payerId)}</Text>
                 <ChevronDown color={colors.textSecondary} size={16} />
               </View>
@@ -1584,7 +1657,7 @@ const styles = StyleSheet.create({
   catChipText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.textSecondary },
 
   attentionCard: { marginTop: spacing.md },
-  attentionWarn: { backgroundColor: "#FFFBEB", borderColor: "#FDE68A" },
+  attentionWarn: { backgroundColor: colors.warningWash, borderColor: colors.warningBorder },
   attentionInfo: { backgroundColor: colors.cardTinted },
   attentionTitle: { fontFamily: fonts.bold, fontSize: 15, color: colors.textPrimary },
   attentionBody: { fontFamily: fonts.regular, fontSize: 13, color: colors.textSecondary, marginTop: 2 },
@@ -1603,10 +1676,10 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     padding: spacing.md,
     borderWidth: 1,
-    borderColor: "#FDE68A",
+    borderColor: colors.warningBorder,
   },
-  confirmBannerTitle: { fontFamily: fonts.bold, fontSize: 14, color: "#92400E" },
-  confirmBannerText: { fontFamily: fonts.medium, fontSize: 13, color: "#92400E", lineHeight: 18, marginTop: 2 },
+  confirmBannerTitle: { fontFamily: fonts.bold, fontSize: 14, color: colors.warningTextStrong },
+  confirmBannerText: { fontFamily: fonts.medium, fontSize: 13, color: colors.warningTextStrong, lineHeight: 18, marginTop: 2 },
   splitWarn: {
     flexDirection: "row",
     gap: spacing.sm,
@@ -1616,7 +1689,7 @@ const styles = StyleSheet.create({
     padding: spacing.sm + 2,
     marginTop: spacing.sm,
   },
-  splitWarnText: { flex: 1, fontFamily: fonts.medium, fontSize: 13, color: "#92400E", lineHeight: 18, marginTop: 4 },
+  splitWarnText: { flex: 1, fontFamily: fonts.medium, fontSize: 13, color: colors.warningTextStrong, lineHeight: 18, marginTop: 4 },
   splitNote: { fontFamily: fonts.medium, fontSize: 12, color: colors.textSecondary, marginTop: spacing.sm, lineHeight: 17 },
   shareInputWrap: {
     flexDirection: "row",

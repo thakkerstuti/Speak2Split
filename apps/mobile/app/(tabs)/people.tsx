@@ -6,6 +6,7 @@ import { UserPlus, RefreshCw } from "lucide-react-native";
 import { contactsApi } from "../../lib/api";
 import { colors, spacing, radius, typography } from "../../lib/theme";
 import { IconButton, ScreenHeader } from "../../components/ui";
+import { useToast } from "../../components/Toast";
 
 /**
  * Contact permission is entirely optional (per spec). The app works fully
@@ -16,6 +17,7 @@ import { IconButton, ScreenHeader } from "../../components/ui";
  */
 export default function PeopleScreen() {
   const queryClient = useQueryClient();
+  const toast = useToast();
   const contactsQuery = useQuery({ queryKey: ["contacts"], queryFn: contactsApi.list });
   const [permissionDenied, setPermissionDenied] = useState(false);
   const [syncing, setSyncing] = useState(false);
@@ -33,11 +35,13 @@ export default function PeopleScreen() {
       setPhone("");
       setEmail("");
       if (result.linked !== "NEW") {
-        Alert.alert("Already known", "This matched someone you already have — linked instead of duplicating.");
+        toast.info("Already in your People", "This matched someone you already have, so I linked them instead of duplicating.");
+      } else {
+        toast.success("Added to People", "Now you can add them to a group or mention them by name.");
       }
     },
     onError: (err: any) =>
-      Alert.alert("Couldn't add person", err?.response?.data?.error?.message ?? err?.response?.data?.error ?? "A phone number or email is required."),
+      toast.error("Couldn't add person", err?.response?.data?.error?.message ?? err?.response?.data?.error ?? "A phone number or email is required."),
   });
 
   const syncContacts = async () => {
@@ -67,12 +71,12 @@ export default function PeopleScreen() {
 
       const result = await contactsApi.sync(payload);
       queryClient.invalidateQueries({ queryKey: ["contacts"] });
-      Alert.alert(
+      toast.success(
         "Contacts synced",
-        `${result.summary.linkedToUser} matched existing Speak2Split users, ${result.summary.linkedToContact} already known, ${result.summary.created} added new, ${result.summary.skipped} skipped (no phone/email).`
+        `${result.summary.created} added, ${result.summary.linkedToUser} already on Speak2Split, ${result.summary.linkedToContact} already known.`
       );
     } catch (err: any) {
-      Alert.alert("Sync failed", String(err?.message ?? err));
+      toast.error("Sync failed", String(err?.message ?? err));
     } finally {
       setSyncing(false);
     }

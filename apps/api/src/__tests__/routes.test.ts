@@ -263,6 +263,79 @@ describe("expense creation never changes group membership", () => {
   });
 });
 
+describe("deleting and restoring an expense (powers Undo + swipe to delete)", () => {
+  const mkExpense = (g: Doc, creator: Doc, others: Doc[] = []) =>
+    expenses.insert({
+      groupId: g._id,
+      title: "Dinner",
+      amount: 300,
+      createdById: creator._id,
+      payers: [{ userId: creator._id, amountPaid: 300 }],
+      participants: [creator, ...others].map((u) => ({ userId: u._id, shareAmount: 300 / (others.length + 1) })),
+    });
+
+  it("the creator can delete; it vanishes from the list and balances", async () => {
+    const a = mkUser("Arjun");
+    const b = mkUser("Bela");
+    const g = mkGroup("Flat", [a, b]);
+    const e = mkExpense(g, a, [b]);
+    const del = await call("DELETE", `/expenses/${e._id}`, a);
+    expect(del.status).toBe(200);
+    const list = await call("GET", `/expenses/group/${g._id}`, a);
+    expect(list.body).toHaveLength(0);
+    const bal = await call("GET", `/settlements/group/${g._id}/balances`, a);
+    expect(bal.body.suggestedSettlements ?? []).toHaveLength(0);
+  });
+
+  it("restore brings it back", async () => {
+    const a = mkUser("Arjun");
+    const g = mkGroup("Flat", [a]);
+    const e = mkExpense(g, a);
+    await call("DELETE", `/expenses/${e._id}`, a);
+    const res = await call("POST", `/expenses/${e._id}/restore`, a);
+    expect(res.status).toBe(200);
+    const list = await call("GET", `/expenses/group/${g._id}`, a);
+    expect(list.body).toHaveLength(1);
+  });
+
+  it("a plain member cannot delete someone else's expense, but the group owner can", async () => {
+    const owner = mkUser("Olive");
+    const a = mkUser("Arjun");
+    const b = mkUser("Bela");
+    const g = mkGroup("Flat", [owner, a, b]);
+    const e = mkExpense(g, a, [b]);
+    expect((await call("DELETE", `/expenses/${e._id}`, b)).status).toBe(403);
+    expect((await call("DELETE", `/expenses/${e._id}`, owner)).status).toBe(200);
+  });
+
+  it("outsiders cannot delete or restore", async () => {
+    const a = mkUser("Arjun");
+    const outsider = mkUser("Omar");
+    const g = mkGroup("Flat", [a]);
+    const e = mkExpense(g, a);
+    expect((await call("DELETE", `/expenses/${e._id}`, outsider)).status).toBe(403);
+    await call("DELETE", `/expenses/${e._id}`, a);
+    expect((await call("POST", `/expenses/${e._id}/restore`, outsider)).status).toBe(403);
+  });
+
+  it("restore is refused after the undo window", async () => {
+    const a = mkUser("Arjun");
+    const g = mkGroup("Flat", [a]);
+    const e = mkExpense(g, a);
+    await call("DELETE", `/expenses/${e._id}`, a);
+    expenses.docs[0].deletedAt = new Date(Date.now() - 2 * 3_600_000);
+    expect((await call("POST", `/expenses/${e._id}/restore`, a)).status).toBe(410);
+  });
+
+  it("deleting twice or a missing expense is a 404", async () => {
+    const a = mkUser("Arjun");
+    const g = mkGroup("Flat", [a]);
+    const e = mkExpense(g, a);
+    await call("DELETE", `/expenses/${e._id}`, a);
+    expect((await call("DELETE", `/expenses/${e._id}`, a)).status).toBe(404);
+  });
+});
+
 describe("explicit add-member by userId", () => {
   it("refuses to add a stranger by id", async () => {
     const a = mkUser("Arjun");

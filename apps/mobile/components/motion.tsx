@@ -11,7 +11,9 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { LinearGradient } from "expo-linear-gradient";
+import { Check } from "lucide-react-native";
 import { haptic } from "../lib/haptics";
+import { colors, shadows } from "../lib/theme";
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -62,16 +64,19 @@ export function PressableScale({
 export function FadeIn({
   children,
   index = 0,
+  delay = 0,
   style,
   step = 60,
 }: {
   children: ReactNode;
   index?: number;
+  /** Extra wait (ms) before the stagger starts. */
+  delay?: number;
   style?: StyleProp<ViewStyle>;
   step?: number;
 }) {
   return (
-    <Animated.View entering={FadeInDown.delay(Math.min(index, 10) * step).duration(420).springify().damping(18)} style={style}>
+    <Animated.View entering={FadeInDown.delay(delay + Math.min(index, 10) * step).duration(420).springify().damping(18)} style={style}>
       {children}
     </Animated.View>
   );
@@ -158,8 +163,61 @@ export function GrowBar({ fraction, color, height = 8, delay = 0 }: { fraction: 
   }, [fraction, delay, w]);
   const style = useAnimatedStyle(() => ({ width: `${w.value * 100}%` }));
   return (
-    <View style={{ height, borderRadius: height / 2, backgroundColor: "#EEF2F7", overflow: "hidden" }}>
+    <View style={{ height, borderRadius: height / 2, backgroundColor: colors.cardSecondary, overflow: "hidden" }}>
       <Animated.View style={[{ height, borderRadius: height / 2, backgroundColor: color }, style]} />
+    </View>
+  );
+}
+
+const CONFETTI = ["#2563EB", "#10B981", "#F59E0B", "#8B5CF6", "#EF4444", "#3B82F6"];
+
+/** One confetti piece flying out from the centre. */
+function ConfettiPiece({ angle, dist, color, w, i }: { angle: number; dist: number; color: string; w: number; i: number }) {
+  const p = useSharedValue(0);
+  useEffect(() => {
+    p.value = withDelay(i * 12, withTiming(1, { duration: 900, easing: Easing.out(Easing.cubic) }));
+  }, [p, i]);
+  const style = useAnimatedStyle(() => ({
+    opacity: p.value < 0.15 ? p.value / 0.15 : p.value > 0.8 ? (1 - p.value) / 0.2 : 1,
+    transform: [
+      { translateX: Math.cos(angle) * dist * p.value },
+      { translateY: (Math.sin(angle) * dist + 18) * p.value },
+      { rotate: `${(i % 2 ? 1 : -1) * 220 * p.value}deg` },
+    ],
+  }));
+  return <Animated.View style={[{ position: "absolute", width: w, height: w * 1.6, borderRadius: 2, backgroundColor: color }, style]} />;
+}
+
+/** Green check that pops in with a ring pulse and a small confetti burst — shown after saving. */
+export function SuccessBurst({ size = 84, confetti = true }: { size?: number; confetti?: boolean }) {
+  const pop = useSharedValue(0);
+  const ring = useSharedValue(0);
+  useEffect(() => {
+    pop.value = withSpring(1, { damping: 9, stiffness: 180 });
+    ring.value = withTiming(1, { duration: 700, easing: Easing.out(Easing.cubic) });
+  }, [pop, ring]);
+  const popStyle = useAnimatedStyle(() => ({ transform: [{ scale: pop.value }] }));
+  const ringStyle = useAnimatedStyle(() => ({ opacity: 0.35 * (1 - ring.value), transform: [{ scale: 1 + ring.value * 1.1 }] }));
+  const pieces = Array.from({ length: 14 }, (_, i) => ({
+    angle: (i / 14) * Math.PI * 2 + (i % 2) * 0.2,
+    dist: size * (0.85 + (i % 3) * 0.22),
+    color: CONFETTI[i % CONFETTI.length],
+    w: 6 + (i % 3) * 2,
+  }));
+  const box = size * 2.6;
+  return (
+    <View style={{ width: box, height: box, alignItems: "center", justifyContent: "center" }}>
+      <Animated.View style={[{ position: "absolute", width: size, height: size, borderRadius: size / 2, backgroundColor: colors.positive }, ringStyle]} />
+      {confetti ? pieces.map((p, i) => <ConfettiPiece key={i} i={i} {...p} />) : null}
+      <Animated.View
+        style={[
+          { width: size, height: size, borderRadius: size / 2, backgroundColor: colors.positive, alignItems: "center", justifyContent: "center" },
+          shadows.md,
+          popStyle,
+        ]}
+      >
+        <Check color={colors.onDark} size={size * 0.5} strokeWidth={3.2} />
+      </Animated.View>
     </View>
   );
 }

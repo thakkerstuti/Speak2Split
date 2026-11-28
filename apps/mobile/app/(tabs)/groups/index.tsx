@@ -5,19 +5,19 @@ import { useRouter } from "expo-router";
 import { Plus, Users, ChevronRight } from "lucide-react-native";
 import { groupsApi, settlementsApi } from "../../../lib/api";
 import { useAuthStore } from "../../../store/auth-store";
-import { colors, spacing, radius, fonts } from "../../../lib/theme";
+import { colors, spacing, radius, fonts, tint } from "../../../lib/theme";
 import { formatINR } from "../../../lib/format";
 import { AvatarStack, Button, Card, Chip, EmptyState, ScreenHeader, Sheet, Skeleton } from "../../../components/ui";
 import { FadeIn } from "../../../components/motion";
 import { haptic } from "../../../lib/haptics";
 
 const GROUP_TYPES = [
-  { id: "FLAT", label: "Flat", emoji: "🏠", bg: "#E0E7FF" },
-  { id: "TRIP", label: "Trip", emoji: "🏖️", bg: "#E0F2FE" },
-  { id: "FRIENDS", label: "Friends", emoji: "🍻", bg: "#DCFCE7" },
-  { id: "FAMILY", label: "Family", emoji: "👨‍👩‍👧", bg: "#FCE7F3" },
-  { id: "EVENT", label: "Event", emoji: "🎉", bg: "#FEF3C7" },
-  { id: "CUSTOM", label: "Other", emoji: "👥", bg: "#F1F5F9" },
+  { id: "FLAT", label: "Flat", emoji: "🏠", bg: tint("#E0E7FF", "#1E2A5E") },
+  { id: "TRIP", label: "Trip", emoji: "🏖️", bg: tint("#E0F2FE", "#0C2A44") },
+  { id: "FRIENDS", label: "Friends", emoji: "🍻", bg: tint("#DCFCE7", "#0B2E24") },
+  { id: "FAMILY", label: "Family", emoji: "👨‍👩‍👧", bg: tint("#FCE7F3", "#3B1A33") },
+  { id: "EVENT", label: "Event", emoji: "🎉", bg: tint("#FEF3C7", "#3A2A0B") },
+  { id: "CUSTOM", label: "Other", emoji: "👥", bg: tint("#F1F5F9", "#1C2942") },
 ] as const;
 
 const typeMeta = (type?: string) => GROUP_TYPES.find((t) => t.id === type?.toUpperCase()) ?? GROUP_TYPES[GROUP_TYPES.length - 1];
@@ -105,7 +105,7 @@ export default function GroupsListScreen() {
                   styles.summaryTile,
                   {
                     backgroundColor: colors.positiveSoft,
-                    borderColor: "#A7F3D0",
+                    borderColor: colors.successBorder,
                   },
                 ]}
               >

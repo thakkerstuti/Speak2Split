@@ -437,7 +437,7 @@ const styles = StyleSheet.create({
   quickIcon: { width: 36, height: 36, borderRadius: 12, alignItems: "center", justifyContent: "center" },
   quickActionText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.textPrimary },
 
-  owedCard: { flexDirection: "row", alignItems: "center", gap: spacing.md, marginTop: spacing.md, borderColor: "#A7F3D0", backgroundColor: "#F0FDF9" },
+  owedCard: { flexDirection: "row", alignItems: "center", gap: spacing.md, marginTop: spacing.md, borderColor: colors.successBorder, backgroundColor: colors.positiveSoft },
   owedIcon: { width: 42, height: 42, borderRadius: 14, backgroundColor: colors.positiveSoft, alignItems: "center", justifyContent: "center" },
   owedTitle: { fontFamily: fonts.bold, fontSize: 15, color: colors.textPrimary },
   owedSub: { fontFamily: fonts.medium, fontSize: 12, color: colors.textSecondary, marginTop: 2 },

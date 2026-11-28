@@ -7,11 +7,13 @@ import { shoppingApi, ShoppingItem } from "../../../lib/api";
 import { useGroupRealtime } from "../../../lib/useGroupRealtime";
 import { colors, spacing, radius, typography } from "../../../lib/theme";
 import { ScreenHeader } from "../../../components/ui";
+import { useToast } from "../../../components/Toast";
 
 export default function ShoppingListScreen() {
   const router = useRouter();
   const { groupId } = useLocalSearchParams<{ groupId: string }>();
   const queryClient = useQueryClient();
+  const toast = useToast();
   const [newItemName, setNewItemName] = useState("");
 
   useGroupRealtime(groupId);
@@ -30,7 +32,7 @@ export default function ShoppingListScreen() {
       queryClient.invalidateQueries({ queryKey: ["shopping", groupId] });
       setNewItemName("");
     },
-    onError: (err: any) => Alert.alert("Couldn't add item", err?.response?.data?.error ?? "Try again."),
+    onError: (err: any) => toast.error("Couldn't add item", err?.response?.data?.error ?? "Try again."),
   });
 
   const toggleMutation = useMutation({

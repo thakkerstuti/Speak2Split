@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { View, Text, TextInput, Pressable, StyleSheet, KeyboardAvoidingView, Platform, ScrollView, Image, ActivityIndicator, Alert } from "react-native";
 import { Link } from "expo-router";
 import { useForm, Controller } from "react-hook-form";
@@ -11,6 +11,9 @@ import { signInWithApple, isAppleAuthAvailable } from "../../lib/appleAuth";
 import { LinearGradient } from "expo-linear-gradient";
 import { colors, spacing, radius, typography, fonts } from "../../lib/theme";
 import { FadeIn } from "../../components/motion";
+import { Field } from "../../components/Field";
+import { Button } from "../../components/ui";
+import { haptic } from "../../lib/haptics";
 
 const schema = z.object({
   email: z.string().email("Enter a valid email"),
@@ -22,6 +25,7 @@ export default function LoginScreen() {
   const setSession = useAuthStore((s) => s.setSession);
   const [serverError, setServerError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const passwordRef = useRef<TextInput>(null);
   const [socialLoading, setSocialLoading] = useState<"google" | "apple" | null>(null);
   const [appleAvailable, setAppleAvailable] = useState(false);
 
@@ -122,50 +126,67 @@ export default function LoginScreen() {
         </FadeIn>
 
         <FadeIn index={1} style={styles.formCard}>
-          <Text style={styles.label}>EMAIL</Text>
           <Controller
             control={control}
             name="email"
-            render={({ field: { onChange, value } }) => (
-              <TextInput
-                style={styles.input}
+            render={({ field: { onChange, onBlur, value } }) => (
+              <Field
+                label="EMAIL"
                 placeholder="you@example.com"
-                placeholderTextColor={colors.textMuted}
                 autoCapitalize="none"
+                autoCorrect={false}
                 keyboardType="email-address"
+                autoComplete="email"
+                textContentType="emailAddress"
+                returnKeyType="next"
+                blurOnSubmit={false}
+                onSubmitEditing={() => passwordRef.current?.focus()}
                 value={value}
                 onChangeText={onChange}
+                onBlur={onBlur}
+                error={errors.email?.message}
               />
             )}
           />
-          {errors.email && <Text style={styles.error}>{errors.email.message}</Text>}
 
-          <Text style={[styles.label, { marginTop: spacing.md }]}>PASSWORD</Text>
           <Controller
             control={control}
             name="password"
-            render={({ field: { onChange, value } }) => (
-              <TextInput
-                style={styles.input}
-                placeholder="••••••••"
-                placeholderTextColor={colors.textMuted}
-                secureTextEntry
+            render={({ field: { onChange, onBlur, value } }) => (
+              <Field
+                ref={passwordRef}
+                label="PASSWORD"
+                placeholder="Your password"
+                password
+                autoCapitalize="none"
+                autoComplete="password"
+                textContentType="password"
+                returnKeyType="go"
+                onSubmitEditing={handleSubmit(onSubmit)}
                 value={value}
                 onChangeText={onChange}
+                onBlur={onBlur}
+                error={errors.password?.message}
               />
             )}
           />
-          {errors.password && <Text style={styles.error}>{errors.password.message}</Text>}
 
-          {serverError && <Text style={styles.serverError}>{serverError}</Text>}
+          {serverError ? (
+            <View style={styles.serverBox}>
+              {submitting ? <ActivityIndicator size="small" color={colors.primary} /> : null}
+              <Text style={[styles.serverError, submitting && { color: colors.textSecondary }]}>{serverError}</Text>
+            </View>
+          ) : null}
 
-          <Pressable
-            style={({ pressed }) => [styles.button, pressed && { opacity: 0.9 }]}
-            onPress={handleSubmit(onSubmit)}
-            disabled={submitting}
-          >
-            <Text style={styles.buttonText}>{submitting ? "Signing in…" : "Sign In"}</Text>
-          </Pressable>
+          <Button
+            label="Sign in"
+            loading={submitting}
+            onPress={() => {
+              haptic.tap();
+              handleSubmit(onSubmit, () => haptic.error())();
+            }}
+            style={{ marginTop: spacing.xl }}
+          />
 
           <Link href="/(auth)/register" asChild>
             <Pressable style={styles.linkRow}>
@@ -244,7 +265,8 @@ const styles = StyleSheet.create({
     fontFamily: fonts.medium,
   },
   error: { color: colors.negative, marginTop: spacing.xs, fontSize: 13, fontFamily: fonts.medium },
-  serverError: { color: colors.negative, marginTop: spacing.md, fontSize: 14, textAlign: "center", fontFamily: fonts.medium },
+  serverBox: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.sm, marginTop: spacing.md },
+  serverError: { color: colors.negative, fontSize: 14, textAlign: "center", fontFamily: fonts.medium, flexShrink: 1 },
   button: {
     marginTop: spacing.xl,
     backgroundColor: colors.primary,

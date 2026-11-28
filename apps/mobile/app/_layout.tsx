@@ -15,8 +15,10 @@ import {
 } from "@expo-google-fonts/plus-jakarta-sans";
 import { useAuthStore } from "../store/auth-store";
 import { connectRealtime, disconnectRealtime } from "../lib/realtime";
-import { colors } from "../lib/theme";
+import { colors, isDark } from "../lib/theme";
+import { ToastProvider } from "../components/Toast";
 import { View, ActivityIndicator } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 export { ErrorBoundary };
 
@@ -140,13 +142,15 @@ export default function RootLayout() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.bg }}>
       <QueryClientProvider client={queryClient}>
-        <StatusBar style="dark" />
-        <AuthGate>
-          <Slot />
-        </AuthGate>
+        <StatusBar style={isDark ? "light" : "dark"} />
+        <ToastProvider>
+          <AuthGate>
+            <Slot />
+          </AuthGate>
+        </ToastProvider>
       </QueryClientProvider>
-    </View>
+    </GestureHandlerRootView>
   );
 }

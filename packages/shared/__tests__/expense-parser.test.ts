@@ -112,6 +112,15 @@ describe("offline heuristic (used by the API only when no AI provider is reachab
     expect(draft.participantMentions).toEqual(["me", "Rahul"]);
     expect(draft.ambiguityNotes[0]).toMatch(/offline/);
   });
+
+  it("reads comma-grouped amounts in full (2,000 is 2000, never 2)", () => {
+    expect(heuristicExpenseDraft("i spent 2,000 on food").amount).toBe(2000);
+    expect(heuristicExpenseDraft("Rent 2,400 split with Rahul").amount).toBe(2400);
+    expect(heuristicExpenseDraft("dinner 1,20,000 with Aisha").amount).toBe(120000);
+    expect(heuristicExpenseDraft("paid 1,250.50 for cab").amount).toBe(1250.5);
+    expect(heuristicExpenseDraft("paid ₹1200.50 for cab").amount).toBe(1200.5);
+    expect(heuristicExpenseDraft("coffee 80").amount).toBe(80);
+  });
 });
 
 describe("no provider calls in the shared package", () => {

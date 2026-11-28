@@ -16,7 +16,7 @@ import { notifyGroupMembers } from "../notifications/notification.service";
 
 export const expensesRouter = Router();
 expensesRouter.use(requireAuth);
-validateObjectIdParams(expensesRouter, "groupId");
+validateObjectIdParams(expensesRouter, "groupId", "expenseId");
 
 const createExpenseSchema = z.object({
   groupId: objectId,
@@ -296,4 +296,60 @@ expensesRouter.get("/group/:groupId", async (req: AuthedRequest, res: Response) 
     .lean();
 
   return res.json(expenses.map((e) => ({ ...e, id: String(e._id), _id: undefined })));
+});
+
+/** Soft-deleted expenses can be restored for this long (powers the app's Undo). */
+const RESTORE_WINDOW_MS = 60 * 60 * 1000;
+
+/** Only the person who added an expense, or a group owner/admin, may delete or restore it. */
+async function canManageExpense(expense: { groupId: unknown; createdById: unknown }, userId: string) {
+  if (String(expense.createdById) === userId) return true;
+  const membership = await GroupMemberModel.findOne({ groupId: expense.groupId, userId, status: "ACTIVE" }).lean();
+  return membership?.role === "OWNER" || membership?.role === "ADMIN";
+}
+
+expensesRouter.delete("/:expenseId", async (req: AuthedRequest, res: Response) => {
+  const expense = await ExpenseModel.findOne({ _id: req.params.expenseId, status: "ACTIVE" });
+  if (!expense) return res.status(404).json({ error: "Expense not found" });
+  if (!(await assertMembership(String(expense.groupId), req.userId!))) {
+    return res.status(403).json({ error: "Not a member of this group" });
+  }
+  if (!(await canManageExpense(expense, req.userId!))) {
+    return res.status(403).json({ error: "Only the person who added this expense or a group admin can delete it." });
+  }
+
+  expense.status = "DELETED";
+  expense.deletedAt = new Date();
+  await expense.save();
+
+  await ActivityEventModel.create({
+    groupId: expense.groupId,
+    actorId: req.userId,
+    expenseId: expense._id,
+    type: "expense_deleted",
+    metadata: { title: expense.title, amount: expense.amount },
+  });
+  broadcastToGroup(String(expense.groupId), "expense_deleted", { expenseId: String(expense._id), title: expense.title, amount: expense.amount });
+  return res.json({ id: String(expense._id), status: "DELETED" });
+});
+
+expensesRouter.post("/:expenseId/restore", async (req: AuthedRequest, res: Response) => {
+  const expense = await ExpenseModel.findOne({ _id: req.params.expenseId, status: "DELETED" });
+  if (!expense) return res.status(404).json({ error: "Expense not found" });
+  if (!(await assertMembership(String(expense.groupId), req.userId!))) {
+    return res.status(403).json({ error: "Not a member of this group" });
+  }
+  if (!(await canManageExpense(expense, req.userId!))) {
+    return res.status(403).json({ error: "Only the person who added this expense or a group admin can restore it." });
+  }
+  if (!expense.deletedAt || Date.now() - new Date(expense.deletedAt).getTime() > RESTORE_WINDOW_MS) {
+    return res.status(410).json({ error: "This expense was deleted too long ago to restore." });
+  }
+
+  expense.status = "ACTIVE";
+  expense.deletedAt = undefined;
+  await expense.save();
+
+  broadcastToGroup(String(expense.groupId), "expense_added", { expenseId: String(expense._id), title: expense.title, amount: expense.amount });
+  return res.json({ id: String(expense._id), status: "ACTIVE" });
 });

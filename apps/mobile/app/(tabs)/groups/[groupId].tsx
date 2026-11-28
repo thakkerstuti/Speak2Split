@@ -4,7 +4,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import * as FileSystem from "expo-file-system";
 import * as Sharing from "expo-sharing";
-import { Download, Mic, UserPlus, ShoppingCart, LayoutTemplate, FileText, ArrowRight, Receipt, CheckCircle2, Repeat } from "lucide-react-native";
+import { Trash2, Download, Mic, UserPlus, ShoppingCart, LayoutTemplate, FileText, ArrowRight, Receipt, CheckCircle2, Repeat } from "lucide-react-native";
 import { groupsApi, settlementsApi, expensesApi, exportsApi, contactsApi, SuggestedSettlement } from "../../../lib/api";
 import { useAuthStore } from "../../../store/auth-store";
 import { useGroupRealtime } from "../../../lib/useGroupRealtime";
@@ -13,6 +13,8 @@ import { formatINR, formatShortDate, firstName } from "../../../lib/format";
 import { Avatar, Button, Card, CategoryIcon, Chip, EmptyState, IconButton, ScreenHeader, SectionHeader, Sheet, Skeleton } from "../../../components/ui";
 import { CountUp, FadeIn, GradientCard, PressableScale } from "../../../components/motion";
 import { haptic } from "../../../lib/haptics";
+import { SwipeRow } from "../../../components/SwipeRow";
+import { useToast } from "../../../components/Toast";
 
 const METHODS = [
   { id: "UPI", label: "UPI" },
@@ -27,9 +29,11 @@ export default function GroupDetailScreen() {
   const me = useAuthStore((s) => s.user);
   const token = useAuthStore((s) => s.token);
   const queryClient = useQueryClient();
+  const toast = useToast();
   const [addMemberOpen, setAddMemberOpen] = useState(false);
   const [memberEmail, setMemberEmail] = useState("");
   const [settling, setSettling] = useState<SuggestedSettlement | null>(null);
+  const [detail, setDetail] = useState<any | null>(null);
   const [method, setMethod] = useState("UPI");
   const [exporting, setExporting] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -41,6 +45,10 @@ export default function GroupDetailScreen() {
   const expensesQuery = useQuery({ queryKey: ["expenses", groupId], queryFn: () => expensesApi.listForGroup(groupId!), enabled: !!groupId });
 
   const members = (groupQuery.data?.members ?? []).filter((m) => m.status === "ACTIVE");
+  const myRole = members.find((m) => m.id === me?.id)?.role;
+  const canDelete = (e: any) => String(e.createdById) === me?.id || myRole === "OWNER" || myRole === "ADMIN";
+  /** Real name for avatars (initials), even for you — the label still says "You". */
+  const avatarName = (id: string) => (id === me?.id ? me?.displayName : members.find((m) => m.id === id)?.displayName) ?? nameOf(id);
   const nameOf = (id: string) => (id === me?.id ? "You" : members.find((m) => m.id === id)?.displayName ?? "Someone");
   const myBalance = balancesQuery.data?.balances.find((b) => b.userId === me?.id)?.netBalance ?? 0;
 
@@ -70,13 +78,13 @@ export default function GroupDetailScreen() {
       }
       throw new Error(`"${input}" isn't in your People yet. Add them on the People screen (name + phone), then add them here.`);
     },
-    onSuccess: () => {
-      haptic.success();
+    onSuccess: (added: any) => {
       queryClient.invalidateQueries({ queryKey: ["group", groupId] });
       setAddMemberOpen(false);
       setMemberEmail("");
+      toast.success(`${added?.displayName ?? "Member"} added`, "They're in the group and can be part of any split now.");
     },
-    onError: (err: any) => Alert.alert("Couldn't add member", err?.response?.data?.error ?? err?.message ?? "Please try again."),
+    onError: (err: any) => toast.error("Couldn't add member", err?.response?.data?.error ?? err?.message ?? "Please try again."),
   });
 
   // Records the payment and immediately marks it complete so balances update.
@@ -87,12 +95,32 @@ export default function GroupDetailScreen() {
       if (id) await settlementsApi.complete(String(id));
       return created;
     },
-    onSuccess: () => {
-      haptic.success();
+    onSuccess: (_created, s) => {
       setSettling(null);
       refreshAll();
+      toast.success("Payment recorded", `${formatINR(s.amount)} to ${firstName(s.toDisplayName)} — balances updated.`);
     },
-    onError: (err: any) => Alert.alert("Couldn't record payment", err?.response?.data?.error ?? "Please try again."),
+    onError: (err: any) => toast.error("Couldn't record payment", err?.response?.data?.error ?? "Please try again."),
+  });
+
+  const restoreExpense = async (id: string) => {
+    try {
+      await expensesApi.restore(id);
+      refreshAll();
+      toast.success("Expense restored");
+    } catch (err: any) {
+      toast.error("Couldn't undo", err?.response?.data?.error ?? "Please try again.");
+    }
+  };
+
+  const deleteMutation = useMutation({
+    mutationFn: (e: any) => expensesApi.remove(String(e.id)),
+    onSuccess: (_d, e: any) => {
+      setDetail(null);
+      refreshAll();
+      toast.success("Expense deleted", `${e.title} · ${formatINR(e.amount)}`, { label: "Undo", onPress: () => restoreExpense(String(e.id)) });
+    },
+    onError: (err: any) => toast.error("Couldn't delete", err?.response?.data?.error ?? "Please try again."),
   });
 
   const exportPdf = async () => {
@@ -260,7 +288,13 @@ export default function GroupDetailScreen() {
               const payerName = e.payers?.length > 1 ? `${e.payers.length} people` : nameOf(String(e.payers?.[0]?.userId));
               return (
                 <FadeIn key={e.id} index={i} step={40}>
-                <View style={[styles.expenseRow, i < expensesQuery.data.length - 1 && styles.divider]}>
+                <SwipeRow enabled={canDelete(e)} onDelete={() => deleteMutation.mutate(e)}>
+                <Pressable
+                  onPress={() => setDetail(e)}
+                  accessibilityRole="button"
+                  accessibilityHint="Opens details. Swipe left to delete."
+                  style={({ pressed }) => [styles.expenseRow, { backgroundColor: colors.card }, i < expensesQuery.data.length - 1 && styles.divider, pressed && { opacity: 0.7 }]}
+                >
                   <CategoryIcon category={e.category} size={42} />
                   <View style={{ flex: 1 }}>
                     <Text style={styles.expenseTitle} numberOfLines={1}>{e.title}</Text>
@@ -280,13 +314,61 @@ export default function GroupDetailScreen() {
                       </>
                     )}
                   </View>
-                </View>
+                </Pressable>
+                </SwipeRow>
                 </FadeIn>
               );
             })
           )}
         </Card>
       </ScrollView>
+
+      {/* Expense detail sheet */}
+      <Sheet
+        visible={!!detail}
+        onClose={() => setDetail(null)}
+        title={detail?.title ?? ""}
+        subtitle={
+          detail
+            ? `${formatShortDate(detail.expenseDate)}${detail.source === "VOICE" ? " · added by voice" : detail.source === "RECEIPT_OCR" ? " · from a scanned bill" : ""}`
+            : undefined
+        }
+      >
+        {detail ? (
+          <View>
+            <Text style={styles.detailAmount}>{formatINR(detail.amount)}</Text>
+            <Text style={styles.sheetLabel}>PAID BY</Text>
+            {(detail.payers ?? []).map((p: any) => (
+              <View key={String(p.userId)} style={styles.detailRow}>
+                <Avatar name={avatarName(String(p.userId))} size={30} />
+                <Text style={styles.detailName}>{nameOf(String(p.userId))}</Text>
+                <Text style={styles.detailValue}>{formatINR(p.amountPaid)}</Text>
+              </View>
+            ))}
+            <Text style={[styles.sheetLabel, { marginTop: spacing.md }]}>SPLIT BETWEEN</Text>
+            {(detail.participants ?? []).map((p: any) => (
+              <View key={String(p.userId)} style={styles.detailRow}>
+                <Avatar name={avatarName(String(p.userId))} size={30} />
+                <Text style={styles.detailName}>{nameOf(String(p.userId))}</Text>
+                <Text style={styles.detailValue}>{formatINR(p.shareAmount)}</Text>
+              </View>
+            ))}
+            {detail.notes ? <Text style={styles.detailNotes}>{detail.notes}</Text> : null}
+            {canDelete(detail) ? (
+              <Button
+                label="Delete expense"
+                variant="danger"
+                icon={Trash2}
+                loading={deleteMutation.isPending}
+                onPress={() => deleteMutation.mutate(detail)}
+                style={{ marginTop: spacing.lg }}
+              />
+            ) : (
+              <Text style={styles.detailNotes}>Only the person who added this, or a group admin, can delete it.</Text>
+            )}
+          </View>
+        ) : null}
+      </Sheet>
 
       {/* Settle sheet */}
       <Sheet
@@ -382,6 +464,11 @@ const styles = StyleSheet.create({
   expenseDiff: { fontFamily: fonts.bold, fontSize: 15 },
   expenseNeutral: { fontFamily: fonts.medium, fontSize: 12, color: colors.textMuted },
 
+  detailAmount: { fontFamily: fonts.extrabold, fontSize: 34, color: colors.textPrimary, letterSpacing: -1, marginBottom: spacing.md },
+  detailRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm + 2, paddingVertical: 6 },
+  detailName: { flex: 1, fontFamily: fonts.semibold, fontSize: 15, color: colors.textPrimary },
+  detailValue: { fontFamily: fonts.bold, fontSize: 15, color: colors.textPrimary },
+  detailNotes: { fontFamily: fonts.regular, fontSize: 13, color: colors.textSecondary, marginTop: spacing.md, lineHeight: 19 },
   sheetLabel: { fontFamily: fonts.bold, fontSize: 11, color: colors.textMuted, letterSpacing: 0.8 },
   methodRow: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, marginTop: spacing.sm },
   input: {

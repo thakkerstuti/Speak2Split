@@ -216,7 +216,7 @@ export default function RecurringScreen() {
                   <View style={styles.itemBottom}>
                     <View style={[styles.statusPill, { backgroundColor: r.isActive ? colors.positiveSoft : colors.warningSoft }]}>
                       <View style={[styles.statusDot, { backgroundColor: r.isActive ? colors.positive : colors.warning }]} />
-                      <Text style={[styles.statusText, { color: r.isActive ? colors.positiveDark : "#B45309" }]}>
+                      <Text style={[styles.statusText, { color: r.isActive ? colors.positiveDark : colors.warningText }]}>
                         {r.isActive ? `Next: ${nextLabel(r.nextOccurrence)}` : "Paused"}
                       </Text>
                     </View>

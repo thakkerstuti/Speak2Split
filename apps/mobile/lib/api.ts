@@ -141,6 +141,9 @@ export const groupsApi = {
 export const expensesApi = {
   create: (input: CreateExpenseInput) => api.post("/expenses", input).then((r) => r.data),
   listForGroup: (groupId: string) => api.get(`/expenses/group/${groupId}`).then((r) => r.data),
+  /** Soft delete — can be undone with `restore` for an hour. */
+  remove: (expenseId: string) => api.delete(`/expenses/${expenseId}`).then((r) => r.data),
+  restore: (expenseId: string) => api.post(`/expenses/${expenseId}/restore`).then((r) => r.data),
 };
 
 export const exportsApi = {

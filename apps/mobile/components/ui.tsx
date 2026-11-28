@@ -244,9 +244,9 @@ export function Chip({
 
 const CHIP_TONES = {
   default: { bg: colors.card, fg: colors.textSecondary, border: colors.border },
-  warning: { bg: colors.warningSoft, fg: "#B45309", border: "#FDE68A" },
+  warning: { bg: colors.warningSoft, fg: colors.warningText, border: colors.warningBorder },
   danger: { bg: colors.negativeSoft, fg: colors.negativeDark, border: colors.coralMuted },
-  success: { bg: colors.positiveSoft, fg: colors.positiveDark, border: "#A7F3D0" },
+  success: { bg: colors.positiveSoft, fg: colors.positiveDark, border: colors.successBorder },
 };
 
 // ---------------------------------------------------------------------------

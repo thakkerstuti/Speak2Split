@@ -98,8 +98,12 @@ export function heuristicExpenseDraft(utterance: string): ParsedExpenseDraft {
   const text = utterance.trim();
   
   // Extract amount
-  const amountMatch = text.match(/(?:rs\.?|inr|₹)?\s*(\d+(?:\.\d{1,2})?)/i) || text.match(/(\d+(?:\.\d{1,2})?)\s*(?:rs|rupees|bucks|inr)?/i);
-  const amount = amountMatch ? parseFloat(amountMatch[1]) : null;
+  // Accepts plain (2000, 1200.50) and grouped amounts in both Western (2,000)
+  // and Indian (1,20,000) styles. Commas are removed before parsing, so
+  // "2,000" is 2000 and never 2.
+  const AMOUNT = /(\d{1,3}(?:,\d{2,3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)/;
+  const amountMatch = text.match(AMOUNT);
+  const amount = amountMatch ? parseFloat(amountMatch[1].replace(/,/g, "")) : null;
 
   // Extract category
   let category = "general";
