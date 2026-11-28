@@ -1,10 +1,13 @@
-import { View, Text, StyleSheet, Alert, Image, ScrollView } from "react-native";
+import { View, Text, StyleSheet, Alert, ScrollView } from "react-native";
+import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import Constants from "expo-constants";
 import { Bell, FileDown, Users, Mic, LogOut, ChevronRight, Contact2 } from "lucide-react-native";
 import { useAuthStore } from "../../store/auth-store";
 import { colors, spacing, radius, fonts } from "../../lib/theme";
 import { Avatar, Button, Card, ListRow, ScreenHeader } from "../../components/ui";
+import { FadeIn, GradientCard } from "../../components/motion";
+import { groupsApi, contactsApi } from "../../lib/api";
 
 const PROVIDER_LABELS: Record<string, string> = {
   EMAIL: "Email",
@@ -16,6 +19,8 @@ export default function ProfileScreen() {
   const router = useRouter();
   const user = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
+  const groupsQuery = useQuery({ queryKey: ["groups"], queryFn: groupsApi.list });
+  const peopleQuery = useQuery({ queryKey: ["contacts"], queryFn: contactsApi.list });
 
   const confirmLogout = () =>
     Alert.alert("Log out?", "You'll need to sign in again to see your groups.", [
@@ -34,20 +39,35 @@ export default function ProfileScreen() {
     <View style={styles.container}>
       <ScreenHeader title="Profile" />
       <ScrollView contentContainerStyle={styles.body}>
-        <Card style={styles.profileCard}>
-          {user?.avatarUrl ? <Image source={{ uri: user.avatarUrl }} style={styles.avatarImage} /> : <Avatar name={user?.displayName} size={76} />}
-          <Text style={styles.name}>{user?.displayName}</Text>
-          <Text style={styles.email}>{user?.email}</Text>
-          {user?.authProviders?.length ? (
-            <View style={styles.providerRow}>
-              {user.authProviders.map((p) => (
-                <View key={p} style={styles.providerChip}>
-                  <Text style={styles.providerText}>Signed in with {PROVIDER_LABELS[p] ?? p}</Text>
-                </View>
-              ))}
+        <FadeIn index={0}>
+          <GradientCard style={styles.profileCard}>
+            <View style={styles.avatarRing}>
+              <Avatar name={user?.displayName} uri={user?.avatarUrl} size={76} />
             </View>
-          ) : null}
-        </Card>
+            <Text style={styles.name}>{user?.displayName}</Text>
+            <Text style={styles.email}>{user?.email}</Text>
+            {user?.authProviders?.length ? (
+              <View style={styles.providerRow}>
+                {user.authProviders.map((p) => (
+                  <View key={p} style={styles.providerChip}>
+                    <Text style={styles.providerText}>Signed in with {PROVIDER_LABELS[p] ?? p}</Text>
+                  </View>
+                ))}
+              </View>
+            ) : null}
+            <View style={styles.statsRow}>
+              <View style={styles.stat}>
+                <Text style={styles.statValue}>{groupsQuery.data?.length ?? "–"}</Text>
+                <Text style={styles.statLabel}>Groups</Text>
+              </View>
+              <View style={styles.statDivider} />
+              <View style={styles.stat}>
+                <Text style={styles.statValue}>{peopleQuery.data?.length ?? "–"}</Text>
+                <Text style={styles.statLabel}>People</Text>
+              </View>
+            </View>
+          </GradientCard>
+        </FadeIn>
 
         <Card padded={false} style={styles.listCard}>
           <ListRow left={icon(Bell)} title="Notifications" subtitle="Alerts and delivery preferences" right={chevron} onPress={() => router.push("/(tabs)/notifications")} />
@@ -85,12 +105,25 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   body: { paddingHorizontal: spacing.lg, paddingBottom: 120 },
   profileCard: { alignItems: "center", paddingVertical: spacing.lg },
-  avatarImage: { width: 76, height: 76, borderRadius: 38 },
-  name: { fontFamily: fonts.bold, fontSize: 21, color: colors.textPrimary, marginTop: spacing.sm, letterSpacing: -0.3 },
-  email: { fontFamily: fonts.medium, fontSize: 13, color: colors.textSecondary, marginTop: 2 },
+  avatarRing: { padding: 3, borderRadius: 44, backgroundColor: "rgba(255,255,255,0.3)" },
+  name: { fontFamily: fonts.bold, fontSize: 21, color: colors.onDark, marginTop: spacing.sm, letterSpacing: -0.3 },
+  email: { fontFamily: fonts.medium, fontSize: 13, color: "#E0E7FF", marginTop: 2 },
   providerRow: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: spacing.xs, marginTop: spacing.md },
-  providerChip: { backgroundColor: colors.primaryLight, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 5 },
-  providerText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.primary },
+  providerChip: { backgroundColor: "rgba(255,255,255,0.16)", borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 5 },
+  providerText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.onDark },
+  statsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: spacing.md,
+    backgroundColor: "rgba(255,255,255,0.12)",
+    borderRadius: radius.md,
+    paddingVertical: 10,
+    alignSelf: "stretch",
+  },
+  stat: { flex: 1, alignItems: "center" },
+  statValue: { fontFamily: fonts.extrabold, fontSize: 20, color: colors.onDark },
+  statLabel: { fontFamily: fonts.semibold, fontSize: 11, color: "#C7D2FE", marginTop: 1 },
+  statDivider: { width: 1, height: 28, backgroundColor: "rgba(255,255,255,0.2)" },
   listCard: { marginTop: spacing.md, paddingHorizontal: spacing.md },
   rowIcon: { width: 38, height: 38, borderRadius: 12, alignItems: "center", justifyContent: "center" },
   tipCard: { marginTop: spacing.md, backgroundColor: colors.primaryLight, borderColor: colors.primaryMuted },

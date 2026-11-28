@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { View, Text, TextInput, Pressable, StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator, Alert } from "react-native";
+import { View, Text, TextInput, Pressable, StyleSheet, KeyboardAvoidingView, Platform, ScrollView, Image, ActivityIndicator, Alert } from "react-native";
 import { Link } from "expo-router";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -8,7 +8,9 @@ import { authApi } from "../../lib/api";
 import { useAuthStore } from "../../store/auth-store";
 import { useGoogleAuth } from "../../lib/googleAuth";
 import { signInWithApple, isAppleAuthAvailable } from "../../lib/appleAuth";
+import { LinearGradient } from "expo-linear-gradient";
 import { colors, spacing, radius, typography, fonts } from "../../lib/theme";
+import { FadeIn } from "../../components/motion";
 
 const schema = z.object({
   email: z.string().email("Enter a valid email"),
@@ -111,16 +113,15 @@ export default function LoginScreen() {
 
   return (
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <View style={styles.content}>
-        <View style={styles.header}>
-          <View style={styles.logoBadge}>
-            <Text style={styles.logoBadgeText}>S2S</Text>
-          </View>
+      <LinearGradient colors={["#2563EB", "#1E1B4B"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.backdrop} />
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <FadeIn index={0} style={styles.header}>
+          <Image source={require("../../assets/icon.png")} style={styles.logo} accessibilityLabel="Speak2Split logo" />
           <Text style={styles.wordmark}>Speak2Split</Text>
-          <Text style={styles.tagline}>Say it. Split it. Settle it with ease.</Text>
-        </View>
+          <Text style={styles.tagline}>Say it. Split it. Settle it.</Text>
+        </FadeIn>
 
-        <View style={styles.formCard}>
+        <FadeIn index={1} style={styles.formCard}>
           <Text style={styles.label}>EMAIL</Text>
           <Controller
             control={control}
@@ -203,26 +204,31 @@ export default function LoginScreen() {
               )}
             </Pressable>
           )}
-        </View>
-      </View>
+        </FadeIn>
+      </ScrollView>
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  content: { flex: 1, paddingHorizontal: spacing.lg, justifyContent: "center" },
-  header: { marginBottom: spacing.xl, alignItems: "center" },
-  logoBadge: { width: 54, height: 54, borderRadius: 18, backgroundColor: colors.primary, alignItems: "center", justifyContent: "center", marginBottom: spacing.sm },
-  logoBadgeText: { color: "#FFFFFF", fontFamily: fonts.extrabold, fontSize: 18, letterSpacing: -0.5 },
-  wordmark: { ...typography.display, fontSize: 32, color: colors.textPrimary, letterSpacing: -0.8 },
-  tagline: { ...typography.bodyRegular, color: colors.textSecondary, marginTop: 4 },
+  backdrop: { position: "absolute", top: 0, left: 0, right: 0, height: 330, borderBottomLeftRadius: 36, borderBottomRightRadius: 36 },
+  content: { flexGrow: 1, paddingHorizontal: spacing.lg, paddingTop: 72, paddingBottom: spacing.xl, justifyContent: "center" },
+  header: { marginBottom: spacing.lg, alignItems: "center" },
+  logo: { width: 72, height: 72, borderRadius: 22, marginBottom: spacing.sm, borderWidth: 2, borderColor: "rgba(255,255,255,0.35)" },
+  wordmark: { ...typography.display, fontSize: 32, color: colors.onDark, letterSpacing: -0.8 },
+  tagline: { ...typography.bodyRegular, color: "#E0E7FF", marginTop: 4 },
   formCard: {
     backgroundColor: colors.card,
     borderRadius: 24,
     padding: spacing.lg,
     borderWidth: 1,
     borderColor: colors.border,
+    shadowColor: "#0F172A",
+    shadowOpacity: 0.08,
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 6,
   },
   label: { ...typography.label, color: colors.textMuted },
   input: {

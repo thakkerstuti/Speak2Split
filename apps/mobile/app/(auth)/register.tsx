@@ -1,12 +1,14 @@
 import { useState } from "react";
-import { View, Text, TextInput, Pressable, StyleSheet, KeyboardAvoidingView, Platform } from "react-native";
+import { View, Text, TextInput, Pressable, StyleSheet, KeyboardAvoidingView, Platform, ScrollView, Image } from "react-native";
 import { Link } from "expo-router";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { authApi } from "../../lib/api";
 import { useAuthStore } from "../../store/auth-store";
+import { LinearGradient } from "expo-linear-gradient";
 import { colors, spacing, radius, typography, fonts } from "../../lib/theme";
+import { FadeIn } from "../../components/motion";
 
 const schema = z.object({
   displayName: z.string().min(1, "Enter your name"),
@@ -69,14 +71,15 @@ export default function RegisterScreen() {
 
   return (
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <View style={styles.content}>
-        <View style={styles.header}>
-          <Text style={styles.wordmark}>Speak2Split</Text>
+      <LinearGradient colors={["#2563EB", "#1E1B4B"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.backdrop} />
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <FadeIn index={0} style={styles.header}>
+          <Image source={require("../../assets/icon.png")} style={styles.logo} accessibilityLabel="Speak2Split logo" />
           <Text style={styles.title}>Create your account</Text>
           <Text style={styles.subtitle}>Takes about 20 seconds to get started.</Text>
-        </View>
+        </FadeIn>
 
-        <View style={styles.formCard}>
+        <FadeIn index={1} style={styles.formCard}>
           <Text style={styles.label}>FULL NAME</Text>
           <Controller
             control={control}
@@ -143,19 +146,20 @@ export default function RegisterScreen() {
               <Text style={styles.linkText}>Already have an account? Sign in</Text>
             </Pressable>
           </Link>
-        </View>
-      </View>
+        </FadeIn>
+      </ScrollView>
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  content: { flex: 1, paddingHorizontal: spacing.lg, justifyContent: "center" },
+  backdrop: { position: "absolute", top: 0, left: 0, right: 0, height: 300, borderBottomLeftRadius: 36, borderBottomRightRadius: 36 },
+  content: { flexGrow: 1, paddingHorizontal: spacing.lg, paddingTop: 64, paddingBottom: spacing.xl, justifyContent: "center" },
   header: { marginBottom: spacing.lg, alignItems: "center" },
-  wordmark: { ...typography.display, fontSize: 28, color: colors.primary, letterSpacing: -0.5, marginBottom: 4 },
-  title: { ...typography.title, fontSize: 20, color: colors.textPrimary },
-  subtitle: { ...typography.bodyRegular, color: colors.textSecondary, marginTop: 2 },
+  logo: { width: 60, height: 60, borderRadius: 18, marginBottom: spacing.sm, borderWidth: 2, borderColor: "rgba(255,255,255,0.35)" },
+  title: { ...typography.title, fontSize: 22, color: colors.onDark },
+  subtitle: { ...typography.bodyRegular, color: "#E0E7FF", marginTop: 2 },
   formCard: {
     backgroundColor: colors.card,
     borderRadius: 24,
