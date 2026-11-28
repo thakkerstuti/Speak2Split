@@ -3,7 +3,7 @@ import { Tabs, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Home, Users, Contact2, User, Mic } from "lucide-react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import { colors, fonts } from "../../lib/theme";
+import { colors, fonts, themed } from "../../lib/theme";
 import { haptic } from "../../lib/haptics";
 
 /** Raised center button: one tap starts listening — no group selection needed. */
@@ -76,7 +76,7 @@ export default function TabsLayout() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   speakSlot: { flex: 1, alignItems: "center", justifyContent: "flex-start" },
   speakButton: {
     marginTop: -26,
@@ -97,4 +97,4 @@ const styles = StyleSheet.create({
   },
   speakGradient: { width: "100%", height: "100%", alignItems: "center", justifyContent: "center" },
   speakLabel: { fontFamily: fonts.semibold, fontSize: 11, color: colors.primary, marginTop: 2 },
-});
+}));

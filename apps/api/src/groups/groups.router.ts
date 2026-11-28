@@ -5,6 +5,7 @@ import { GroupModel, GroupMemberModel } from "../db/models/Group";
 import { UserModel } from "../db/models/User";
 import { ContactModel } from "../db/models/Contact";
 import { ActivityEventModel } from "../db/models/ActivityEvent";
+import { emailGuestAddedToGroup } from "../notifications/guest-email";
 import { AuthedRequest, requireAuth } from "../auth/auth.router";
 import { isObjectIdString, objectId, validateObjectIdParams } from "../validation";
 
@@ -157,6 +158,7 @@ groupsRouter.post("/:groupId/members", async (req: AuthedRequest, res: Response)
     if (!newMember) return res.status(404).json({ error: "User not found" });
   }
 
+  const wasAlreadyMember = await GroupMemberModel.exists({ groupId: req.params.groupId, userId: newMember._id, status: "ACTIVE" });
   await GroupMemberModel.findOneAndUpdate(
     { groupId: req.params.groupId, userId: newMember._id },
     { $set: { status: "ACTIVE" }, $setOnInsert: { role: "MEMBER" } },
@@ -181,6 +183,11 @@ groupsRouter.post("/:groupId/members", async (req: AuthedRequest, res: Response)
     type: "member_joined",
     metadata: { newMemberId: String(newMember._id) },
   });
+
+  // Guests (no account) hear about it by email if their contact has one. Never blocks the response.
+  if (newMember.isGuest && !wasAlreadyMember) {
+    void emailGuestAddedToGroup(String(newMember._id), req.params.groupId, req.userId!);
+  }
 
   return res.status(201).json({ id: String(newMember._id), displayName: newMember.displayName });
 });

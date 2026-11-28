@@ -50,14 +50,14 @@ export interface CategoryMeta {
 }
 
 export const CATEGORIES: CategoryMeta[] = [
-  { id: "food", label: "Food", icon: Utensils, color: "#EA580C", bg: tint("#FFEDD5", "#EA580C2E") },
-  { id: "groceries", label: "Groceries", icon: ShoppingCart, color: "#16A34A", bg: tint("#DCFCE7", "#16A34A2E") },
-  { id: "rent", label: "Rent", icon: Home, color: "#7C3AED", bg: tint("#EDE9FE", "#7C3AED38") },
-  { id: "electricity", label: "Bills", icon: Zap, color: "#CA8A04", bg: tint("#FEF9C3", "#CA8A042E") },
-  { id: "taxi", label: "Travel", icon: Car, color: "#0284C7", bg: tint("#E0F2FE", "#0284C72E") },
-  { id: "shopping", label: "Shopping", icon: ShoppingBag, color: "#DB2777", bg: tint("#FCE7F3", "#DB27772E") },
-  { id: "entertainment", label: "Fun", icon: Film, color: "#9333EA", bg: tint("#F3E8FF", "#9333EA33") },
-  { id: "general", label: "Other", icon: Receipt, color: colors.primary, bg: colors.primaryLight },
+  { id: "food", label: "Food", icon: Utensils, color: "#EA580C", get bg() { return tint("#FFEDD5", "#EA580C2E"); } },
+  { id: "groceries", label: "Groceries", icon: ShoppingCart, color: "#16A34A", get bg() { return tint("#DCFCE7", "#16A34A2E"); } },
+  { id: "rent", label: "Rent", icon: Home, color: "#7C3AED", get bg() { return tint("#EDE9FE", "#7C3AED38"); } },
+  { id: "electricity", label: "Bills", icon: Zap, color: "#CA8A04", get bg() { return tint("#FEF9C3", "#CA8A042E"); } },
+  { id: "taxi", label: "Travel", icon: Car, color: "#0284C7", get bg() { return tint("#E0F2FE", "#0284C72E"); } },
+  { id: "shopping", label: "Shopping", icon: ShoppingBag, color: "#DB2777", get bg() { return tint("#FCE7F3", "#DB27772E"); } },
+  { id: "entertainment", label: "Fun", icon: Film, color: "#9333EA", get bg() { return tint("#F3E8FF", "#9333EA33"); } },
+  { id: "general", label: "Other", icon: Receipt, get color() { return colors.primary; }, get bg() { return colors.primaryLight; } },
 ];
 
 const CATEGORY_ALIASES: Record<string, string> = {
@@ -95,13 +95,13 @@ export function categoryMeta(raw?: string | null): CategoryMeta {
 }
 
 const AVATAR_PALETTE = [
-  { bg: tint("#DBEAFE", "#1E3A8A"), fg: tint("#1D4ED8", "#BFDBFE") },
-  { bg: tint("#DCFCE7", "#064E3B"), fg: tint("#15803D", "#A7F3D0") },
-  { bg: tint("#FCE7F3", "#500724"), fg: tint("#BE185D", "#FBCFE8") },
-  { bg: tint("#FEF3C7", "#451A03"), fg: tint("#B45309", "#FDE68A") },
-  { bg: tint("#EDE9FE", "#2E1065"), fg: tint("#6D28D9", "#DDD6FE") },
-  { bg: tint("#E0F2FE", "#082F49"), fg: tint("#0369A1", "#BAE6FD") },
-  { bg: tint("#FFE4E6", "#4C0519"), fg: tint("#BE123C", "#FECDD3") },
+  { get bg() { return tint("#DBEAFE", "#1E3A8A"); }, get fg() { return tint("#1D4ED8", "#BFDBFE"); } },
+  { get bg() { return tint("#DCFCE7", "#064E3B"); }, get fg() { return tint("#15803D", "#A7F3D0"); } },
+  { get bg() { return tint("#FCE7F3", "#500724"); }, get fg() { return tint("#BE185D", "#FBCFE8"); } },
+  { get bg() { return tint("#FEF3C7", "#451A03"); }, get fg() { return tint("#B45309", "#FDE68A"); } },
+  { get bg() { return tint("#EDE9FE", "#2E1065"); }, get fg() { return tint("#6D28D9", "#DDD6FE"); } },
+  { get bg() { return tint("#E0F2FE", "#082F49"); }, get fg() { return tint("#0369A1", "#BAE6FD"); } },
+  { get bg() { return tint("#FFE4E6", "#4C0519"); }, get fg() { return tint("#BE123C", "#FECDD3"); } },
 ];
 
 export function avatarColors(seed: string | undefined | null) {

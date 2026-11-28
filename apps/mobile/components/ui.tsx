@@ -16,7 +16,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ArrowLeft, X } from "lucide-react-native";
-import { colors, fonts, radius, spacing, shadows } from "../lib/theme";
+import { colors, fonts, radius, spacing, shadows, themed } from "../lib/theme";
 import { avatarColors, initials, categoryMeta } from "../lib/format";
 import { haptic } from "../lib/haptics";
 
@@ -187,11 +187,11 @@ export function Button({
 }
 
 const BUTTON_VARIANTS: Record<ButtonVariant, { bg: string; fg: string; border: string }> = {
-  primary: { bg: colors.primary, fg: colors.onDark, border: colors.primary },
-  secondary: { bg: colors.card, fg: colors.textPrimary, border: colors.border },
-  ghost: { bg: "transparent", fg: colors.primary, border: "transparent" },
-  danger: { bg: colors.negativeSoft, fg: colors.negative, border: colors.negativeSoft },
-  dark: { bg: colors.darkBtnBg, fg: colors.onDark, border: colors.darkBtnBg },
+  primary: { get bg() { return colors.primary; }, get fg() { return colors.onDark; }, get border() { return colors.primary; } },
+  secondary: { get bg() { return colors.card; }, get fg() { return colors.textPrimary; }, get border() { return colors.border; } },
+  ghost: { bg: "transparent", get fg() { return colors.primary; }, border: "transparent" },
+  danger: { get bg() { return colors.negativeSoft; }, get fg() { return colors.negative; }, get border() { return colors.negativeSoft; } },
+  dark: { get bg() { return colors.darkBtnBg; }, get fg() { return colors.onDark; }, get border() { return colors.darkBtnBg; } },
 };
 
 export function Chip({
@@ -243,10 +243,10 @@ export function Chip({
 }
 
 const CHIP_TONES = {
-  default: { bg: colors.card, fg: colors.textSecondary, border: colors.border },
-  warning: { bg: colors.warningSoft, fg: colors.warningText, border: colors.warningBorder },
-  danger: { bg: colors.negativeSoft, fg: colors.negativeDark, border: colors.coralMuted },
-  success: { bg: colors.positiveSoft, fg: colors.positiveDark, border: colors.successBorder },
+  default: { get bg() { return colors.card; }, get fg() { return colors.textSecondary; }, get border() { return colors.border; } },
+  warning: { get bg() { return colors.warningSoft; }, get fg() { return colors.warningText; }, get border() { return colors.warningBorder; } },
+  danger: { get bg() { return colors.negativeSoft; }, get fg() { return colors.negativeDark; }, get border() { return colors.coralMuted; } },
+  success: { get bg() { return colors.positiveSoft; }, get fg() { return colors.positiveDark; }, get border() { return colors.successBorder; } },
 };
 
 // ---------------------------------------------------------------------------
@@ -447,7 +447,7 @@ export function Sheet({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   pressed: { opacity: 0.85, transform: [{ scale: 0.985 }] },
 
   header: { paddingHorizontal: spacing.lg, paddingBottom: spacing.md, backgroundColor: colors.bg },
@@ -560,4 +560,4 @@ const styles = StyleSheet.create({
   sheetHeader: { flexDirection: "row", alignItems: "flex-start", gap: spacing.md, marginBottom: spacing.md },
   sheetTitle: { fontFamily: fonts.bold, fontSize: 20, color: colors.textPrimary, letterSpacing: -0.3 },
   sheetSubtitle: { fontFamily: fonts.regular, fontSize: 13, color: colors.textSecondary, marginTop: 4, lineHeight: 18 },
-});
+}));

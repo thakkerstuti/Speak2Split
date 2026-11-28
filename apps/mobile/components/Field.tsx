@@ -1,7 +1,7 @@
 import { forwardRef, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, TextInputProps, View } from "react-native";
 import { Eye, EyeOff } from "lucide-react-native";
-import { colors, fonts, spacing, typography } from "../lib/theme";
+import { colors, fonts, spacing, typography, themed } from "../lib/theme";
 
 type FieldProps = TextInputProps & {
   label: string;
@@ -53,7 +53,7 @@ export const Field = forwardRef<TextInput, FieldProps>(function Field(
   );
 });
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   label: { ...typography.label, color: colors.textMuted },
   box: {
     marginTop: spacing.xs + 2,
@@ -69,4 +69,4 @@ const styles = StyleSheet.create({
   input: { flex: 1, paddingHorizontal: spacing.md, paddingVertical: 14, color: colors.textPrimary, fontSize: 15, fontFamily: fonts.medium },
   eye: { paddingHorizontal: spacing.md },
   error: { color: colors.negative, marginTop: spacing.xs, fontSize: 13, fontFamily: fonts.medium },
-});
+}));

@@ -13,6 +13,7 @@ import { parseExpense, AiInvalidInputError } from "../services/ai";
 import { broadcastToGroup } from "../realtime/socket";
 import { buildCandidatePoolForGroup } from "../resolution/resolution.router";
 import { notifyGroupMembers } from "../notifications/notification.service";
+import { emailGuestsAboutExpense } from "../notifications/guest-email";
 
 export const expensesRouter = Router();
 expensesRouter.use(requireAuth);
@@ -121,6 +122,9 @@ expensesRouter.post("/", async (req: AuthedRequest, res: Response) => {
     `${expense.title} — ₹${expense.amount.toFixed(2)}`,
     { expenseId: String(expense._id) }
   ).catch((err) => console.error("Failed to send expense_added notifications:", err));
+
+  // Guest members (no account) get their share by email. Fire-and-forget.
+  void emailGuestsAboutExpense(expense);
 
   return res.status(201).json(expense.toJSON());
 });

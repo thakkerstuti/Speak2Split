@@ -1,3 +1,5 @@
+import { isMailConfigured, sendMail } from "./mailer";
+
 /**
  * Notification Channel Adapters
  *
@@ -39,9 +41,15 @@ export async function sendPushNotification(expoPushToken: string, title: string,
  * NotConfiguredError rather than pretending to send.
  */
 export async function sendEmail(to: string, subject: string, html: string): Promise<DeliveryResult> {
+  // Free path first: a Gmail account over SMTP (see mailer.ts).
+  if (isMailConfigured()) {
+    const text = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+    const { messageId } = await sendMail(to, subject, html, text);
+    return { providerRef: messageId };
+  }
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) {
-    throw new NotConfiguredError("RESEND_API_KEY is not configured — see ENVIRONMENT.md");
+    throw new NotConfiguredError("Email is not configured — set SMTP_USER and SMTP_PASS (Gmail) — see DEPLOYMENT.md");
   }
   const fromAddress = process.env.EMAIL_FROM_ADDRESS ?? "notifications@speak2split.app";
 

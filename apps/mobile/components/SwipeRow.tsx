@@ -2,7 +2,7 @@ import { ReactNode, useRef } from "react";
 import { Pressable, StyleSheet, Text } from "react-native";
 import { Swipeable } from "react-native-gesture-handler";
 import { Trash2 } from "lucide-react-native";
-import { colors, fonts } from "../lib/theme";
+import { colors, fonts, themed } from "../lib/theme";
 import { haptic } from "../lib/haptics";
 
 /** Swipe a row left to reveal a Delete action. Disabled rows render as plain children. */
@@ -46,7 +46,7 @@ export function SwipeRow({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   action: { width: 84, backgroundColor: colors.negative, alignItems: "center", justifyContent: "center", gap: 4 },
   text: { color: colors.onDark, fontFamily: fonts.bold, fontSize: 12 },
-});
+}));

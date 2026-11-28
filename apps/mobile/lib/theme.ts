@@ -4,16 +4,18 @@
  * deep indigo/blue primary branding (#2563EB / #1E1B4B), vibrant emerald green (#10B981) for positive balances,
  * refined coral (#EF4444) for negative balances, and Plus Jakarta Sans geometric typography.
  */
-import { Appearance } from "react-native";
+import { Appearance, StyleSheet } from "react-native";
+import { useSyncExternalStore } from "react";
 import * as SecureStore from "expo-secure-store";
 
 export type ThemePreference = "system" | "light" | "dark";
 const THEME_KEY = "speak2split_theme";
 
 /**
- * The palette is chosen once at startup (styles are created at import time),
- * so a change made in Profile takes effect the next time the app opens.
- * SecureStore.getItem is synchronous, which lets us decide before any screen loads.
+ * Live theme engine. `colors` and every `themed()` style sheet read the
+ * current palette when they are accessed, so switching theme takes effect
+ * immediately — no restart. The root layout re-renders the app when
+ * `useThemeVersion()` changes.
  */
 function readPreference(): ThemePreference {
   try {
@@ -25,21 +27,66 @@ function readPreference(): ThemePreference {
   return "system";
 }
 
-export const themePreference: ThemePreference = readPreference();
+let preference: ThemePreference = readPreference();
+let dark = resolveDark(preference);
+let version = 0;
+const listeners = new Set<() => void>();
 
-export const isDark: boolean =
-  themePreference === "dark" || (themePreference === "system" && Appearance.getColorScheme() === "dark");
+function resolveDark(pref: ThemePreference) {
+  return pref === "dark" || (pref === "system" && Appearance.getColorScheme() === "dark");
+}
+
+function apply() {
+  const next = resolveDark(preference);
+  if (next === dark) return;
+  dark = next;
+  version += 1;
+  listeners.forEach((l) => l());
+}
+
+// "Match phone" follows the system setting live.
+Appearance.addChangeListener(() => {
+  if (preference === "system") apply();
+});
+
+export function getThemePreference(): ThemePreference {
+  return preference;
+}
+
+export function getIsDark(): boolean {
+  return dark;
+}
 
 export function setThemePreference(pref: ThemePreference) {
+  preference = pref;
   try {
     SecureStore.setItem(THEME_KEY, pref);
   } catch {
     /* ignore — preference just won't persist */
   }
+  apply();
+  // a preference change with the same resolved scheme still updates pickers
+  listeners.forEach((l) => l());
 }
 
-/** Pick a value per scheme — for colours defined outside this file. */
-export const tint = <T,>(light: T, dark: T): T => (isDark ? dark : light);
+function subscribe(l: () => void) {
+  listeners.add(l);
+  return () => listeners.delete(l);
+}
+
+/** Re-renders the caller when the theme changes. Returns a number that changes with the palette. */
+export function useThemeVersion(): number {
+  return useSyncExternalStore(subscribe, () => version);
+}
+
+/** Current dark/light state and preference, re-rendering on change. */
+export function useTheme() {
+  useSyncExternalStore(subscribe, () => `${version}:${preference}`);
+  return { isDark: dark, preference };
+}
+
+/** Pick a value per scheme at the moment it's read. Use inside getters or render code. */
+export const tint = <T,>(light: T, dark_: T): T => (dark ? dark_ : light);
 
 const lightColors = {
   bg: "#F8FAFD",
@@ -150,7 +197,30 @@ const darkColors: typeof lightColors = {
   orbit: "#3B5BA8",
 };
 
-export const colors: typeof lightColors = isDark ? darkColors : lightColors;
+/** Always the current palette — reads through to light or dark on every access. */
+export const colors: typeof lightColors = new Proxy({} as typeof lightColors, {
+  get: (_t, key: string) => (dark ? darkColors : lightColors)[key as keyof typeof lightColors],
+  ownKeys: () => Reflect.ownKeys(lightColors),
+  getOwnPropertyDescriptor: (_t, key) => ({ enumerable: true, configurable: true, value: (dark ? darkColors : lightColors)[key as keyof typeof lightColors] }),
+});
+
+/**
+ * Theme-aware replacement for StyleSheet.create: the factory re-runs when the
+ * theme changes, and `styles.x` always returns the current version.
+ */
+export function themed<T extends StyleSheet.NamedStyles<T> | StyleSheet.NamedStyles<any>>(factory: () => T): T {
+  let builtFor = -1;
+  let cache = {} as T;
+  return new Proxy({} as T, {
+    get(_t, key: string) {
+      if (builtFor !== version) {
+        cache = StyleSheet.create(factory()) as T;
+        builtFor = version;
+      }
+      return (cache as any)[key];
+    },
+  });
+}
 
 export const shadows = {
   sm: {

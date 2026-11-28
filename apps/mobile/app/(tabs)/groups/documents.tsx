@@ -6,7 +6,7 @@ import * as DocumentPicker from "expo-document-picker";
 import { FileText, Upload, Trash2 } from "lucide-react-native";
 import { api, documentsApi } from "../../../lib/api";
 import { useAuthStore } from "../../../store/auth-store";
-import { colors, spacing, radius, typography } from "../../../lib/theme";
+import { colors, spacing, radius, typography, themed } from "../../../lib/theme";
 import { IconButton, ScreenHeader } from "../../../components/ui";
 
 export default function DocumentsScreen() {
@@ -100,7 +100,7 @@ export default function DocumentsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   container: { flex: 1, backgroundColor: colors.bg },
   header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: spacing.lg, paddingTop: spacing.xxl },
   title: { ...typography.display, fontSize: 26, color: colors.textPrimary },
@@ -110,4 +110,4 @@ const styles = StyleSheet.create({
   muted: { color: colors.textMuted, fontSize: 13 },
   row: { flexDirection: "row", alignItems: "center", gap: spacing.md, backgroundColor: colors.card, borderRadius: radius.md, padding: spacing.md, marginBottom: spacing.sm },
   fileName: { color: colors.textPrimary, fontSize: 15, fontWeight: "600" },
-});
+}));

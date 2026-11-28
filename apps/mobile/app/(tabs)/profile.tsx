@@ -5,7 +5,7 @@ import { useRouter } from "expo-router";
 import Constants from "expo-constants";
 import { Bell, FileDown, Users, Mic, LogOut, ChevronRight, Contact2 } from "lucide-react-native";
 import { useAuthStore } from "../../store/auth-store";
-import { colors, spacing, radius, fonts, themePreference, setThemePreference, ThemePreference } from "../../lib/theme";
+import { colors, spacing, radius, fonts, setThemePreference, ThemePreference, useTheme, themed } from "../../lib/theme";
 import { Avatar, Button, Card, Chip, ListRow, ScreenHeader } from "../../components/ui";
 import { useToast } from "../../components/Toast";
 import { FadeIn, GradientCard } from "../../components/motion";
@@ -27,13 +27,8 @@ export default function ProfileScreen() {
   const router = useRouter();
   const user = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
-  const toast = useToast();
-  const [theme, setTheme] = useState<ThemePreference>(themePreference);
-  const chooseTheme = (id: ThemePreference) => {
-    setTheme(id);
-    setThemePreference(id);
-    if (id !== themePreference) toast.info("Theme saved", "Close and reopen Speak2Split to see it.");
-  };
+  const { preference: theme } = useTheme();
+  const chooseTheme = (id: ThemePreference) => setThemePreference(id);
   const groupsQuery = useQuery({ queryKey: ["groups"], queryFn: groupsApi.list });
   const peopleQuery = useQuery({ queryKey: ["contacts"], queryFn: contactsApi.list });
 
@@ -125,7 +120,7 @@ export default function ProfileScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   container: { flex: 1, backgroundColor: colors.bg },
   body: { paddingHorizontal: spacing.lg, paddingBottom: 120 },
   profileCard: { alignItems: "center", paddingVertical: spacing.lg },
@@ -156,4 +151,4 @@ const styles = StyleSheet.create({
   tipTitle: { fontFamily: fonts.bold, fontSize: 16, color: colors.primaryDeep },
   tipText: { fontFamily: fonts.medium, fontSize: 13, color: colors.primaryDeep, lineHeight: 21, marginTop: spacing.sm },
   version: { fontFamily: fonts.regular, fontSize: 12, color: colors.textMuted, textAlign: "center", marginTop: spacing.md },
-});
+}));

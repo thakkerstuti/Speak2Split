@@ -5,7 +5,7 @@ import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { Plus, Repeat, Pause, Play, Trash2, CalendarClock, Check } from "lucide-react-native";
 import { recurringApi, groupsApi, RecurringExpense, RecurringFrequency } from "../../../lib/api";
 import { useAuthStore } from "../../../store/auth-store";
-import { colors, spacing, radius, fonts } from "../../../lib/theme";
+import { colors, spacing, radius, fonts, themed } from "../../../lib/theme";
 import { CATEGORIES, formatINR, firstName } from "../../../lib/format";
 import { haptic } from "../../../lib/haptics";
 import { Avatar, Button, Card, CategoryIcon, Chip, EmptyState, IconButton, ScreenHeader, Sheet, Skeleton } from "../../../components/ui";
@@ -341,7 +341,7 @@ export default function RecurringScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   container: { flex: 1, backgroundColor: colors.bg },
   body: { paddingHorizontal: spacing.lg, paddingBottom: 120, gap: spacing.md },
 
@@ -398,4 +398,4 @@ const styles = StyleSheet.create({
   amountInput: { flex: 1, fontFamily: fonts.bold, fontSize: 20 },
   hint: { fontFamily: fonts.medium, fontSize: 12, color: colors.textSecondary, marginTop: 6 },
   wrap: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
-});
+}));

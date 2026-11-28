@@ -3,8 +3,9 @@ import { View, Text, StyleSheet, Dimensions, Animated, Easing, Pressable } from 
 import { useRouter } from "expo-router";
 import { Home, DollarSign, CalendarCheck, BarChart3, Wallet, Users, Mic, CheckCircle2, HandCoins } from "lucide-react-native";
 import { useAuthStore } from "../store/auth-store";
-import { colors, spacing, radius, typography, fonts, shadows } from "../lib/theme";
+import { colors, spacing, radius, typography, fonts, shadows, themed } from "../lib/theme";
 import { Button } from "../components/ui";
+import { ThemeToggle } from "../components/ThemeToggle";
 
 const { width } = Dimensions.get("window");
 
@@ -154,6 +155,7 @@ export default function OnboardingScreen() {
   return (
     <View style={styles.container}>
       <View style={styles.skipRow}>
+        <ThemeToggle />
         {index < SLIDES.length - 1 ? (
           <Pressable style={styles.skipPill} onPress={finish} hitSlop={12}>
             <Text style={styles.skipText}>Skip</Text>
@@ -226,9 +228,9 @@ export default function OnboardingScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   container: { flex: 1, backgroundColor: colors.bg },
-  skipRow: { flexDirection: "row", justifyContent: "flex-end", paddingHorizontal: spacing.lg, paddingTop: spacing.xl + 10 },
+  skipRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: spacing.lg, paddingTop: spacing.xl + 10 },
   skipPill: { backgroundColor: colors.primaryMuted, paddingHorizontal: 20, paddingVertical: 8, borderRadius: radius.pill },
   skipText: { color: colors.primary, fontFamily: fonts.bold, fontSize: 14 },
   slide: { flex: 1, paddingHorizontal: spacing.xl, alignItems: "center", paddingTop: spacing.md },
@@ -319,4 +321,4 @@ const styles = StyleSheet.create({
   footer: { paddingHorizontal: spacing.xl, paddingBottom: spacing.xl + 10, paddingTop: spacing.md },
   dotsRow: { flexDirection: "row", justifyContent: "center", gap: 8, marginBottom: spacing.xl },
   dot: { height: 8, borderRadius: 4 },
-});
+}));

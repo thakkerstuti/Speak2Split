@@ -48,9 +48,11 @@ export interface Group {
 export interface GroupMember {
   id: string;
   displayName: string;
-  email: string;
+  email?: string;
   role: string;
   status: string;
+  /** Added from someone's People list without a Speak2Split account. */
+  isGuest?: boolean;
 }
 
 export interface GroupDetail extends Group {

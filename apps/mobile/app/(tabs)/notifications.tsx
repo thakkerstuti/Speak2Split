@@ -4,7 +4,7 @@ import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { Settings, ChevronLeft, Home, Receipt, HandCoins, Users2, BarChart3, Bell, CheckCircle2, RefreshCw } from "lucide-react-native";
 import { notificationsApi, Notification } from "../../lib/api";
-import { colors, spacing, radius, typography, fonts } from "../../lib/theme";
+import { colors, spacing, radius, typography, fonts, themed } from "../../lib/theme";
 import { IconButton, ScreenHeader } from "../../components/ui";
 
 const NOTIFICATION_TYPES = [
@@ -23,13 +23,13 @@ const TYPE_LABELS: Record<string, string> = {
 };
 
 const TYPE_ICON: Record<string, { icon: any; bg: string }> = {
-  PAYMENT_REMINDER: { icon: Home, bg: colors.negative },
-  EXPENSE_ADDED: { icon: Receipt, bg: colors.positive },
-  SETTLEMENT_CREATED: { icon: CheckCircle2, bg: colors.purple },
-  SETTLEMENT_COMPLETED: { icon: CheckCircle2, bg: colors.purple },
-  GROUP_INVITATION: { icon: RefreshCw, bg: colors.orange },
-  RECURRING_EXPENSE_CREATED: { icon: BarChart3, bg: colors.warning },
-  OTHER: { icon: Bell, bg: colors.primary },
+  PAYMENT_REMINDER: { icon: Home, get bg() { return colors.negative; } },
+  EXPENSE_ADDED: { icon: Receipt, get bg() { return colors.positive; } },
+  SETTLEMENT_CREATED: { icon: CheckCircle2, get bg() { return colors.purple; } },
+  SETTLEMENT_COMPLETED: { icon: CheckCircle2, get bg() { return colors.purple; } },
+  GROUP_INVITATION: { icon: RefreshCw, get bg() { return colors.orange; } },
+  RECURRING_EXPENSE_CREATED: { icon: BarChart3, get bg() { return colors.warning; } },
+  OTHER: { icon: Bell, get bg() { return colors.primary; } },
 };
 
 // Fallback demo data to guarantee gorgeous visual preview matching mockup if backend list is empty
@@ -232,7 +232,7 @@ function NotificationPreferencesModal({ visible, onClose }: { visible: boolean; 
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   container: { flex: 1, backgroundColor: colors.bg },
   header: {
     flexDirection: "row",
@@ -308,4 +308,4 @@ const styles = StyleSheet.create({
   prefGroupTitle: { color: colors.textPrimary, fontSize: 14, fontFamily: fonts.semibold, marginBottom: spacing.xs },
   prefRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 4 },
   prefLabel: { color: colors.textSecondary, fontSize: 13, fontFamily: fonts.regular },
-});
+}));

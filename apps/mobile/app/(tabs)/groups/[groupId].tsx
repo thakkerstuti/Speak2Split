@@ -4,17 +4,21 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import * as FileSystem from "expo-file-system";
 import * as Sharing from "expo-sharing";
-import { Trash2, Download, Mic, UserPlus, ShoppingCart, LayoutTemplate, FileText, ArrowRight, Receipt, CheckCircle2, Repeat } from "lucide-react-native";
+import { MessageCircle, Mail, Trash2, Download, Mic, UserPlus, ShoppingCart, LayoutTemplate, FileText, ArrowRight, Receipt, CheckCircle2, Repeat } from "lucide-react-native";
 import { groupsApi, settlementsApi, expensesApi, exportsApi, contactsApi, SuggestedSettlement } from "../../../lib/api";
 import { useAuthStore } from "../../../store/auth-store";
 import { useGroupRealtime } from "../../../lib/useGroupRealtime";
-import { colors, spacing, radius, fonts, shadows } from "../../../lib/theme";
+import { colors, spacing, radius, fonts, shadows, themed } from "../../../lib/theme";
 import { formatINR, formatShortDate, firstName } from "../../../lib/format";
 import { Avatar, Button, Card, CategoryIcon, Chip, EmptyState, IconButton, ScreenHeader, SectionHeader, Sheet, Skeleton } from "../../../components/ui";
 import { CountUp, FadeIn, GradientCard, PressableScale } from "../../../components/motion";
 import { haptic } from "../../../lib/haptics";
 import { SwipeRow } from "../../../components/SwipeRow";
 import { useToast } from "../../../components/Toast";
+import { groupMessage, openWhatsApp } from "../../../lib/whatsapp";
+import { GroupMember } from "../../../lib/api";
+
+const WHATSAPP_GREEN = "#25D366";
 
 const METHODS = [
   { id: "UPI", label: "UPI" },
@@ -34,6 +38,7 @@ export default function GroupDetailScreen() {
   const [memberEmail, setMemberEmail] = useState("");
   const [settling, setSettling] = useState<SuggestedSettlement | null>(null);
   const [detail, setDetail] = useState<any | null>(null);
+  const [memberSheet, setMemberSheet] = useState<GroupMember | null>(null);
   const [method, setMethod] = useState("UPI");
   const [exporting, setExporting] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -46,6 +51,24 @@ export default function GroupDetailScreen() {
 
   const members = (groupQuery.data?.members ?? []).filter((m) => m.status === "ACTIVE");
   const myRole = members.find((m) => m.id === me?.id)?.role;
+  // Your People list gives each member's saved phone/email (also for guests without the app).
+  const peopleQuery = useQuery({ queryKey: ["contacts"], queryFn: contactsApi.list });
+  const contactFor = (userId: string) => peopleQuery.data?.find((c) => c.targetUserId === userId);
+  /** What this member owes you / you owe them, from the suggested settle-up payments. */
+  const pairWith = (userId: string) => {
+    const s = balancesQuery.data?.suggestedSettlements ?? [];
+    const theyOweMe = s.filter((x) => x.fromUserId === userId && x.toUserId === me?.id).reduce((t, x) => t + Number(x.amount), 0);
+    const iOweThem = s.filter((x) => x.fromUserId === me?.id && x.toUserId === userId).reduce((t, x) => t + Number(x.amount), 0);
+    return { theyOweMe, iOweThem };
+  };
+  const messageOnWhatsApp = async (m: { id: string; displayName?: string }) => {
+    const text = groupMessage({ toName: m.displayName, myName: me?.displayName, groupName: groupQuery.data?.name ?? "our group", ...pairWith(m.id) });
+    try {
+      await openWhatsApp(text, contactFor(m.id)?.phone);
+    } catch {
+      toast.error("Couldn't open WhatsApp", "Is WhatsApp installed on this phone?");
+    }
+  };
   const canDelete = (e: any) => String(e.createdById) === me?.id || myRole === "OWNER" || myRole === "ADMIN";
   /** Real name for avatars (initials), even for you — the label still says "You". */
   const avatarName = (id: string) => (id === me?.id ? me?.displayName : members.find((m) => m.id === id)?.displayName) ?? nameOf(id);
@@ -82,7 +105,10 @@ export default function GroupDetailScreen() {
       queryClient.invalidateQueries({ queryKey: ["group", groupId] });
       setAddMemberOpen(false);
       setMemberEmail("");
-      toast.success(`${added?.displayName ?? "Member"} added`, "They're in the group and can be part of any split now.");
+      toast.success(`${added?.displayName ?? "Member"} added`, "Let them know on WhatsApp?", {
+        label: "WhatsApp",
+        onPress: () => added?.id && messageOnWhatsApp({ id: String(added.id), displayName: added.displayName }),
+      });
     },
     onError: (err: any) => toast.error("Couldn't add member", err?.response?.data?.error ?? err?.message ?? "Please try again."),
   });
@@ -246,6 +272,18 @@ export default function GroupDetailScreen() {
                     <Text style={styles.settleAmount}>{formatINR(s.amount)}</Text>
                   </View>
                   {mine ? <Button label="Settle" size="md" full={false} onPress={() => setSettling(s)} /> : null}
+                  {s.toUserId === me?.id ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Remind ${firstName(s.fromDisplayName)} on WhatsApp`}
+                      onPress={() => messageOnWhatsApp({ id: s.fromUserId, displayName: s.fromDisplayName })}
+                      style={({ pressed }) => [styles.remindChip, pressed && { opacity: 0.7 }]}
+                      hitSlop={6}
+                    >
+                      <MessageCircle color={WHATSAPP_GREEN} size={15} strokeWidth={2.4} />
+                      <Text style={styles.remindText}>Remind</Text>
+                    </Pressable>
+                  ) : null}
                 </View>
               );
             })
@@ -258,13 +296,21 @@ export default function GroupDetailScreen() {
           {members.map((m) => {
             const bal = balancesQuery.data?.balances.find((b) => b.userId === m.id)?.netBalance ?? 0;
             return (
-              <View key={m.id} style={styles.memberTile}>
+              <Pressable
+                key={m.id}
+                style={({ pressed }) => [styles.memberTile, pressed && { opacity: 0.7 }]}
+                disabled={m.id === me?.id}
+                onPress={() => setMemberSheet(m)}
+                accessibilityRole="button"
+                accessibilityLabel={`${m.displayName}: message or remind`}
+              >
                 <Avatar name={m.displayName} size={44} />
                 <Text style={styles.memberName} numberOfLines={1}>{m.id === me?.id ? "You" : firstName(m.displayName)}</Text>
                 <Text style={[styles.memberBal, { color: bal > 0.009 ? colors.positiveDark : bal < -0.009 ? colors.negativeDark : colors.textMuted }]}>
                   {Math.abs(bal) < 0.01 ? "settled" : formatINR(bal, { sign: true })}
                 </Text>
-              </View>
+                {m.isGuest ? <Text style={styles.guestTag}>no app yet</Text> : null}
+              </Pressable>
             );
           })}
         </ScrollView>
@@ -322,6 +368,62 @@ export default function GroupDetailScreen() {
           )}
         </Card>
       </ScrollView>
+
+      {/* Member sheet: WhatsApp + what email they get */}
+      <Sheet
+        visible={!!memberSheet}
+        onClose={() => setMemberSheet(null)}
+        title={memberSheet?.displayName ?? ""}
+        subtitle={memberSheet?.isGuest ? "Added from your People — doesn't use Speak2Split yet" : "Uses Speak2Split"}
+      >
+        {memberSheet
+          ? (() => {
+              const { theyOweMe, iOweThem } = pairWith(memberSheet.id);
+              const contact = contactFor(memberSheet.id);
+              const email = memberSheet.isGuest ? contact?.email : memberSheet.email;
+              return (
+                <View>
+                  <View style={styles.memberSheetBal}>
+                    <Text style={styles.sheetLabel}>BETWEEN YOU TWO</Text>
+                    <Text
+                      style={[
+                        styles.memberSheetAmount,
+                        { color: theyOweMe > 0.009 ? colors.positiveDark : iOweThem > 0.009 ? colors.negativeDark : colors.textPrimary },
+                      ]}
+                    >
+                      {theyOweMe > 0.009
+                        ? `Owes you ${formatINR(theyOweMe)}`
+                        : iOweThem > 0.009
+                          ? `You owe ${formatINR(iOweThem)}`
+                          : "All settled"}
+                    </Text>
+                  </View>
+                  <Button
+                    label={theyOweMe > 0.009 ? "Remind on WhatsApp" : "Message on WhatsApp"}
+                    icon={MessageCircle}
+                    onPress={() => messageOnWhatsApp(memberSheet)}
+                    style={{ marginTop: spacing.md, backgroundColor: WHATSAPP_GREEN, borderColor: WHATSAPP_GREEN }}
+                  />
+                  <Text style={styles.memberHint}>
+                    {contact?.phone
+                      ? `Opens your WhatsApp chat with ${firstName(memberSheet.displayName)} with the message written — you just tap Send.`
+                      : `No phone number saved for ${firstName(memberSheet.displayName)}, so WhatsApp will ask which chat to send it to.`}
+                  </Text>
+                  <View style={styles.emailRow}>
+                    <Mail color={colors.textMuted} size={16} />
+                    <Text style={styles.emailText}>
+                      {memberSheet.isGuest
+                        ? email
+                          ? `Gets an email at ${email} when added to a group and whenever an expense includes them.`
+                          : "No email saved — add one in People to send them expense emails automatically."
+                        : "Gets updates in the Speak2Split app."}
+                    </Text>
+                  </View>
+                </View>
+              );
+            })()
+          : null}
+      </Sheet>
 
       {/* Expense detail sheet */}
       <Sheet
@@ -422,7 +524,7 @@ export default function GroupDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   container: { flex: 1, backgroundColor: colors.bg },
   body: { paddingHorizontal: spacing.lg, paddingBottom: 120 },
 
@@ -454,6 +556,24 @@ const styles = StyleSheet.create({
   divider: { borderBottomWidth: 1, borderBottomColor: colors.borderSubtle },
 
   memberTile: { width: 76, alignItems: "center" },
+  guestTag: { fontFamily: fonts.semibold, fontSize: 10, color: colors.textMuted, marginTop: 2 },
+  remindChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
+  },
+  remindText: { fontFamily: fonts.bold, fontSize: 13, color: colors.textPrimary },
+  memberSheetBal: { backgroundColor: colors.cardSecondary, borderRadius: radius.md, padding: spacing.md },
+  memberSheetAmount: { fontFamily: fonts.extrabold, fontSize: 22, marginTop: 4 },
+  memberHint: { fontFamily: fonts.regular, fontSize: 13, color: colors.textSecondary, marginTop: spacing.sm, lineHeight: 19, textAlign: "center" },
+  emailRow: { flexDirection: "row", gap: spacing.sm, alignItems: "flex-start", marginTop: spacing.md, paddingTop: spacing.md, borderTopWidth: 1, borderTopColor: colors.borderSubtle },
+  emailText: { flex: 1, fontFamily: fonts.medium, fontSize: 13, color: colors.textSecondary, lineHeight: 19 },
   memberName: { fontFamily: fonts.semibold, fontSize: 13, color: colors.textPrimary, marginTop: 6 },
   memberBal: { fontFamily: fonts.bold, fontSize: 11, marginTop: 1 },
 
@@ -482,4 +602,4 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: colors.textPrimary,
   },
-});
+}));

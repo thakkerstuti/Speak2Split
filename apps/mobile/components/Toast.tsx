@@ -2,7 +2,7 @@ import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, 
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AlertCircle, CheckCircle2, Info } from "lucide-react-native";
-import { colors, fonts, radius, shadows, spacing } from "../lib/theme";
+import { colors, fonts, radius, shadows, spacing, themed } from "../lib/theme";
 import { haptic } from "../lib/haptics";
 
 type ToastKind = "success" | "error" | "info";
@@ -34,9 +34,9 @@ export function useToast() {
 }
 
 const TONES = {
-  success: { bg: colors.positiveSoft, border: colors.successBorder, fg: colors.positiveDark, icon: CheckCircle2 },
-  error: { bg: colors.negativeSoft, border: colors.coralMuted, fg: colors.negativeDark, icon: AlertCircle },
-  info: { bg: colors.primaryLight, border: colors.primaryMuted, fg: colors.primary, icon: Info },
+  success: { get bg() { return colors.positiveSoft; }, get border() { return colors.successBorder; }, get fg() { return colors.positiveDark; }, icon: CheckCircle2 },
+  error: { get bg() { return colors.negativeSoft; }, get border() { return colors.coralMuted; }, get fg() { return colors.negativeDark; }, icon: AlertCircle },
+  info: { get bg() { return colors.primaryLight; }, get border() { return colors.primaryMuted; }, get fg() { return colors.primary; }, icon: Info },
 };
 
 export function ToastProvider({ children }: { children: ReactNode }) {
@@ -112,7 +112,7 @@ function ToastView({ item, onDone }: { item: ToastItem; onDone: () => void }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   wrap: { position: "absolute", left: spacing.md, right: spacing.md, zIndex: 999, elevation: 30 },
   toast: {
     flexDirection: "row",
@@ -127,4 +127,4 @@ const styles = StyleSheet.create({
   title: { fontFamily: fonts.bold, fontSize: 14 },
   message: { fontFamily: fonts.medium, fontSize: 13, color: colors.textSecondary, marginTop: 2, lineHeight: 18 },
   action: { fontFamily: fonts.bold, fontSize: 14 },
-});
+}));

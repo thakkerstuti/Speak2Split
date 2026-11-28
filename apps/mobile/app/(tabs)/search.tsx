@@ -4,7 +4,7 @@ import { useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { Search as SearchIcon } from "lucide-react-native";
 import { searchApi, SearchResults } from "../../lib/api";
-import { colors, spacing, radius, typography } from "../../lib/theme";
+import { colors, spacing, radius, typography, themed } from "../../lib/theme";
 import { ScreenHeader } from "../../components/ui";
 
 type SectionKey = keyof SearchResults;
@@ -138,7 +138,7 @@ export default function SearchScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   container: { flex: 1, backgroundColor: colors.bg },
   header: { paddingHorizontal: spacing.lg },
   title: { ...typography.display, fontSize: 26, color: colors.textPrimary, marginBottom: spacing.md },
@@ -171,4 +171,4 @@ const styles = StyleSheet.create({
   },
   resultTitle: { color: colors.textPrimary, fontSize: 15, fontWeight: "600" },
   resultAmount: { color: colors.textPrimary, fontWeight: "700" },
-});
+}));

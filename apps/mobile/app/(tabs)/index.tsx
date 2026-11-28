@@ -6,11 +6,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Search, Bell, Mic, Camera, Edit3, ChevronRight, Users, HandCoins, TrendingDown, TrendingUp, Sparkles } from "lucide-react-native";
 import { groupsApi, settlementsApi, expensesApi, notificationsApi } from "../../lib/api";
 import { useAuthStore } from "../../store/auth-store";
-import { colors, spacing, radius, fonts, shadows } from "../../lib/theme";
+import { colors, spacing, radius, fonts, shadows, themed } from "../../lib/theme";
 import { formatINR, formatShortDate, firstName, categoryMeta } from "../../lib/format";
 import { monthInsight } from "../../lib/insights";
 import { Avatar, AvatarStack, Card, CategoryIcon, EmptyState, IconButton, SectionHeader, Skeleton } from "../../components/ui";
 import { CountUp, FadeIn, GradientCard, GrowBar, PressableScale, PulseRing } from "../../components/motion";
+import { ThemeToggle } from "../../components/ThemeToggle";
 
 export default function DashboardScreen() {
   const user = useAuthStore((s) => s.user);
@@ -113,6 +114,7 @@ export default function DashboardScreen() {
             {firstName(user?.displayName)} 👋
           </Text>
         </View>
+        <ThemeToggle />
         <IconButton icon={Search} label="Search" onPress={() => router.push("/(tabs)/search")} />
         <IconButton icon={Bell} label="Notifications" badge={unread} onPress={() => router.push("/(tabs)/notifications")} />
       </FadeIn>
@@ -370,7 +372,7 @@ function QuickAction({ icon: Icon, label, onPress, tint, bg }: { icon: any; labe
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   container: { flex: 1, backgroundColor: colors.bg },
   pad: { paddingHorizontal: spacing.lg },
   header: { flexDirection: "row", alignItems: "center", gap: spacing.sm + 2, paddingHorizontal: spacing.lg, marginBottom: spacing.md },
@@ -479,4 +481,4 @@ const styles = StyleSheet.create({
   expenseMeta: { fontFamily: fonts.medium, fontSize: 12, color: colors.textSecondary, marginTop: 2 },
   expenseAmount: { fontFamily: fonts.bold, fontSize: 15, color: colors.textPrimary },
   expenseShare: { fontFamily: fonts.semibold, fontSize: 11, marginTop: 2 },
-});
+}));

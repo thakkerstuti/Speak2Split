@@ -7,11 +7,12 @@ import { z } from "zod";
 import { authApi } from "../../lib/api";
 import { useAuthStore } from "../../store/auth-store";
 import { LinearGradient } from "expo-linear-gradient";
-import { colors, spacing, radius, typography, fonts } from "../../lib/theme";
+import { colors, spacing, radius, typography, fonts, themed } from "../../lib/theme";
 import { FadeIn } from "../../components/motion";
 import { Field } from "../../components/Field";
 import { Button } from "../../components/ui";
 import { haptic } from "../../lib/haptics";
+import { ThemeToggle } from "../../components/ThemeToggle";
 
 const schema = z.object({
   displayName: z.string().min(1, "Enter your name"),
@@ -176,12 +177,14 @@ export default function RegisterScreen() {
           </Link>
         </FadeIn>
       </ScrollView>
+      <ThemeToggle onBrand style={styles.themeToggle} />
     </KeyboardAvoidingView>
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   container: { flex: 1, backgroundColor: colors.bg },
+  themeToggle: { position: "absolute", top: 48, right: spacing.lg, zIndex: 10, elevation: 10 },
   backdrop: { position: "absolute", top: 0, left: 0, right: 0, height: 300, borderBottomLeftRadius: 36, borderBottomRightRadius: 36 },
   content: { flexGrow: 1, paddingHorizontal: spacing.lg, paddingTop: 64, paddingBottom: spacing.xl, justifyContent: "center" },
   header: { marginBottom: spacing.lg, alignItems: "center" },
@@ -226,4 +229,4 @@ const styles = StyleSheet.create({
   buttonText: { color: colors.onDark, fontSize: 16, fontFamily: fonts.bold },
   linkRow: { marginTop: spacing.lg, alignItems: "center" },
   linkText: { color: colors.textSecondary, fontSize: 14, fontFamily: fonts.semibold },
-});
+}));

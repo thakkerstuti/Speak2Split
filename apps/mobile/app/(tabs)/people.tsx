@@ -4,7 +4,7 @@ import * as Contacts from "expo-contacts";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { UserPlus, RefreshCw } from "lucide-react-native";
 import { contactsApi } from "../../lib/api";
-import { colors, spacing, radius, typography } from "../../lib/theme";
+import { colors, spacing, radius, typography, themed } from "../../lib/theme";
 import { IconButton, ScreenHeader } from "../../components/ui";
 import { useToast } from "../../components/Toast";
 
@@ -149,7 +149,7 @@ export default function PeopleScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   container: { flex: 1, backgroundColor: colors.bg },
   header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: spacing.lg, paddingTop: spacing.xxl + 8 },
   title: { ...typography.display, fontSize: 28, color: colors.textPrimary },
@@ -177,4 +177,4 @@ const styles = StyleSheet.create({
   input: { backgroundColor: colors.card, borderRadius: 14, borderWidth: 1, borderColor: colors.border, padding: spacing.md, color: colors.textPrimary, fontSize: 16, marginTop: spacing.md },
   button: { marginTop: spacing.lg, backgroundColor: colors.primary, borderRadius: radius.pill, paddingVertical: 16, alignItems: "center" },
   buttonText: { color: colors.onDark, fontWeight: "700", fontSize: 16 },
-});
+}));

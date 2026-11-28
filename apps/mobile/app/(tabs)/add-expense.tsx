@@ -33,7 +33,7 @@ import { groupsApi, expensesApi, api, contactsApi, Group, CreateExpenseInput } f
 import { useAuthStore } from "../../store/auth-store";
 import { usePrefsStore } from "../../store/prefs-store";
 import { useVoiceCapture } from "../../lib/useVoiceCapture";
-import { colors, spacing, radius, fonts, shadows } from "../../lib/theme";
+import { colors, spacing, radius, fonts, shadows, themed } from "../../lib/theme";
 import { CATEGORIES, categoryMeta, equalShares, firstName, formatINR, normalizeCategory } from "../../lib/format";
 import { planSplit, payersMatchTotal, SplitState, SplitProblem } from "../../lib/split";
 import { Avatar, Button, Card, Chip, ScreenHeader, Sheet } from "../../components/ui";
@@ -1549,7 +1549,7 @@ function ScanTile({ icon: Icon, label, onPress, disabled }: { icon: any; label: 
 
 // ---------------------------------------------------------------------------
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   container: { flex: 1, backgroundColor: colors.bg },
   body: { padding: spacing.lg, paddingTop: spacing.md, paddingBottom: 140 },
 
@@ -1755,5 +1755,5 @@ const styles = StyleSheet.create({
   },
   scanTileIcon: { width: 56, height: 56, borderRadius: 18, backgroundColor: colors.primaryLight, alignItems: "center", justifyContent: "center" },
   scanTileText: { fontFamily: fonts.bold, fontSize: 15, color: colors.textPrimary, marginTop: spacing.sm },
-});
+}));
 

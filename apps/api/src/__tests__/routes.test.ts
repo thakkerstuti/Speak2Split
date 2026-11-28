@@ -35,6 +35,9 @@ jest.mock("../notifications/notification.service", () => ({
 }));
 jest.mock("../realtime/socket", () => ({ broadcastToGroup: jest.fn(), initRealtime: jest.fn() }));
 jest.mock("../documents/storage", () => ({ saveFile: jest.fn(), readFile: jest.fn(), deleteFile: jest.fn() }));
+// Gmail SMTP is never contacted in tests — every send lands in this mock.
+const mockSendMail = jest.fn().mockResolvedValue({ messageId: "m1" });
+jest.mock("nodemailer", () => ({ __esModule: true, default: { createTransport: () => ({ sendMail: (...a: any[]) => mockSendMail(...a) }) } }));
 
 import type { Server } from "http";
 import express from "express";
@@ -46,6 +49,7 @@ import { fakeDb, Doc } from "./fake-db";
 import { saveFile } from "../documents/storage";
 import { clearAiEnv } from "../services/ai/__tests__/helpers";
 import { resetAiWarnings, resetAssemblyAiCircuitBreaker } from "../services/ai";
+import { resetMailer } from "../notifications/mailer";
 
 // Voice parsing must not call any external LLM in tests — with no keys set,
 // the parser uses its offline heuristic.
@@ -333,6 +337,91 @@ describe("deleting and restoring an expense (powers Undo + swipe to delete)", ()
     const e = mkExpense(g, a);
     await call("DELETE", `/expenses/${e._id}`, a);
     expect((await call("DELETE", `/expenses/${e._id}`, a)).status).toBe(404);
+  });
+});
+
+describe("emails to guest members (free Gmail SMTP)", () => {
+  const flush = () => new Promise((r) => setTimeout(r, 40));
+  const mails = () => mockSendMail.mock.calls.map((c) => c[0]);
+  beforeEach(() => {
+    mockSendMail.mockClear();
+    resetMailer();
+    process.env.SMTP_USER = "speak2split.app@gmail.com";
+    process.env.SMTP_PASS = "app-password";
+  });
+  afterEach(() => {
+    delete process.env.SMTP_USER;
+    delete process.env.SMTP_PASS;
+  });
+
+  const addGuest = async (owner: Doc, g: Doc, contact: Doc) => {
+    const r = await call("POST", `/groups/${g._id}/members`, owner, { contactId: contact._id });
+    await flush();
+    return r;
+  };
+
+  it("emails a guest when they're added to a group, with the group name escaped", async () => {
+    const a = mkUser("Stuti");
+    const g = mkGroup("Goa <script>", [a]);
+    const c = contacts.insert({ ownerUserId: a._id, displayName: "Avni", firstName: "Avni", phone: "9343340600", email: "avni@example.com" });
+    expect((await addGuest(a, g, c)).status).toBe(201);
+    expect(mails()).toHaveLength(1);
+    expect(mails()[0]).toMatchObject({ to: "avni@example.com" });
+    expect(mails()[0].subject).toContain("Stuti added you to");
+    expect(mails()[0].html).toContain("Goa &lt;script&gt;");
+    expect(mails()[0].html).not.toContain("<script>");
+    expect(mails()[0].from).toContain("speak2split.app@gmail.com");
+  });
+
+  it("doesn't email again when the guest is already in the group", async () => {
+    const a = mkUser("Stuti");
+    const g = mkGroup("Goa", [a]);
+    const c = contacts.insert({ ownerUserId: a._id, displayName: "Avni", firstName: "Avni", email: "avni@example.com" });
+    await addGuest(a, g, c);
+    await addGuest(a, g, c);
+    expect(mails()).toHaveLength(1);
+  });
+
+  it("sends nothing when the contact has no email, or email isn't configured", async () => {
+    const a = mkUser("Stuti");
+    const g = mkGroup("Goa", [a]);
+    await addGuest(a, g, contacts.insert({ ownerUserId: a._id, displayName: "Ravi", firstName: "Ravi", phone: "9000000001" }));
+    delete process.env.SMTP_USER;
+    await addGuest(a, g, contacts.insert({ ownerUserId: a._id, displayName: "Avni", firstName: "Avni", email: "avni@example.com" }));
+    expect(mails()).toHaveLength(0);
+  });
+
+  it("emails a guest their share when an expense includes them — not the creator, not registered users", async () => {
+    const a = mkUser("Stuti");
+    const b = mkUser("Bela"); // registered user: in-app notifications, no guest email
+    const g = mkGroup("Goa", [a, b]);
+    const c = contacts.insert({ ownerUserId: a._id, displayName: "Avni", firstName: "Avni", email: "avni@example.com" });
+    const added = await addGuest(a, g, c);
+    mockSendMail.mockClear();
+    const r = await call("POST", "/expenses", a, {
+      groupId: g._id,
+      title: "Dinner",
+      amount: 1200,
+      splitMethod: "EQUAL",
+      payers: [{ userId: a._id, amountPaid: 1200 }],
+      participants: [{ userId: a._id }, { userId: b._id }, { userId: added.body.id }],
+    });
+    expect(r.status).toBe(201);
+    await flush();
+    expect(mails()).toHaveLength(1);
+    expect(mails()[0].to).toBe("avni@example.com");
+    expect(mails()[0].subject).toBe("Dinner — your share is ₹400 (Goa)");
+    expect(mails()[0].html).toContain("You owe <b>₹400</b>");
+  });
+
+  it("a Gmail failure never breaks the request", async () => {
+    mockSendMail.mockRejectedValueOnce(new Error("Invalid login"));
+    const a = mkUser("Stuti");
+    const g = mkGroup("Goa", [a]);
+    const c = contacts.insert({ ownerUserId: a._id, displayName: "Avni", firstName: "Avni", email: "avni@example.com" });
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
+    expect((await addGuest(a, g, c)).status).toBe(201);
+    warn.mockRestore();
   });
 });
 

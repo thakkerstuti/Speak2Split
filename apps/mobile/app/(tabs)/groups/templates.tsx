@@ -4,7 +4,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { Plus, Zap } from "lucide-react-native";
 import { templatesApi, expensesApi, ExpenseTemplate } from "../../../lib/api";
-import { colors, spacing, radius, typography } from "../../../lib/theme";
+import { colors, spacing, radius, typography, themed } from "../../../lib/theme";
 import { IconButton, ScreenHeader } from "../../../components/ui";
 import { useAuthStore } from "../../../store/auth-store";
 
@@ -147,7 +147,7 @@ export default function TemplatesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   container: { flex: 1, backgroundColor: colors.bg },
   header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: spacing.lg, paddingTop: spacing.xxl },
   title: { ...typography.display, fontSize: 26, color: colors.textPrimary },
@@ -166,4 +166,4 @@ const styles = StyleSheet.create({
   input: { backgroundColor: colors.card, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, padding: spacing.md, color: colors.textPrimary, fontSize: 16, marginTop: spacing.md },
   button: { marginTop: spacing.lg, backgroundColor: colors.accent, borderRadius: radius.md, paddingVertical: 16, alignItems: "center" },
   buttonText: { color: colors.bg, fontWeight: "700", fontSize: 16 },
-});
+}));

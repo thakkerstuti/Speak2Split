@@ -13,7 +13,7 @@ import Animated, {
 import { LinearGradient } from "expo-linear-gradient";
 import { Check } from "lucide-react-native";
 import { haptic } from "../lib/haptics";
-import { colors, shadows } from "../lib/theme";
+import { colors, shadows, themed } from "../lib/theme";
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -222,7 +222,7 @@ export function SuccessBurst({ size = 84, confetti = true }: { size?: number; co
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   gradient: { borderRadius: 24, padding: 22, overflow: "hidden" },
   orb: { position: "absolute", borderRadius: 999, backgroundColor: "#FFFFFF" },
-});
+}));

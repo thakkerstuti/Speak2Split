@@ -5,7 +5,7 @@ import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { Plus, Check } from "lucide-react-native";
 import { shoppingApi, ShoppingItem } from "../../../lib/api";
 import { useGroupRealtime } from "../../../lib/useGroupRealtime";
-import { colors, spacing, radius, typography } from "../../../lib/theme";
+import { colors, spacing, radius, typography, themed } from "../../../lib/theme";
 import { ScreenHeader } from "../../../components/ui";
 import { useToast } from "../../../components/Toast";
 
@@ -120,7 +120,7 @@ export default function ShoppingListScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   container: { flex: 1, backgroundColor: colors.bg },
   centered: { flex: 1, backgroundColor: colors.bg, alignItems: "center", justifyContent: "center" },
   header: { paddingHorizontal: spacing.lg, paddingTop: spacing.xxl },
@@ -136,4 +136,4 @@ const styles = StyleSheet.create({
   itemName: { color: colors.textPrimary, fontSize: 15, fontWeight: "600" },
   itemNameCompleted: { textDecorationLine: "line-through", color: colors.textMuted },
   deleteText: { color: colors.negative, fontSize: 12 },
-});
+}));
