@@ -72,6 +72,8 @@ success.
 | POST | `/recurring-expenses` | Validates the split config immediately using the same engine the scheduler uses |
 | GET | `/recurring-expenses/group/:groupId` | List, ordered by next occurrence |
 | POST | `/recurring-expenses/:id/pause` | Sets isActive = false |
+| POST | `/recurring-expenses/:id/resume` | Sets isActive = true and moves the next occurrence to today or later (missed ones are skipped). 409 if someone in the split left the group or the schedule has ended |
+| DELETE | `/recurring-expenses/:id` | Deletes the schedule; expenses it already created stay |
 
 Generation runs hourly via node-cron (startRecurringScheduler in main.ts),
 with a DB-level unique constraint on (recurring_expense_id, occurrence_date)

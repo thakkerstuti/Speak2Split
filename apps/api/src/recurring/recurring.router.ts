@@ -131,3 +131,61 @@ recurringRouter.post("/:id/pause", async (req: AuthedRequest, res: Response) => 
   await existing.save();
   return res.json(existing.toJSON());
 });
+
+/**
+ * First occurrence of a schedule on or after `now`. Occurrences missed while a
+ * schedule was paused are skipped, so resuming never back-fills old expenses.
+ * Pure — no DB.
+ */
+export function nextOccurrenceFrom(current: Date, frequency: string, now: Date = new Date()): Date {
+  let next = new Date(current);
+  // Bounded loop: daily schedules paused for years still finish quickly.
+  for (let i = 0; i < 50_000 && next.getTime() < now.getTime(); i++) {
+    next = advanceOccurrence(next, frequency);
+  }
+  return next;
+}
+
+recurringRouter.post("/:id/resume", async (req: AuthedRequest, res: Response) => {
+  const existing = await RecurringExpenseModel.findById(req.params.id);
+  if (!existing) return res.status(404).json({ error: "Not found" });
+
+  const isMember = await assertMembership(String(existing.groupId), req.userId!);
+  if (!isMember) return res.status(403).json({ error: "Not a member of this group" });
+
+  // The scheduler pauses a schedule when someone in it leaves the group, so
+  // resuming it unchanged would just pause again on the next run.
+  const memberIds = new Set(
+    (await GroupMemberModel.find({ groupId: existing.groupId, status: "ACTIVE" }).lean()).map((m) => String(m.userId))
+  );
+  const people = [...(existing.payerConfig ?? []), ...(existing.participantConfig ?? [])];
+  const outsider = people.find((p: { userId: unknown }) => !memberIds.has(String(p.userId)));
+  if (outsider) {
+    return res.status(409).json({
+      error: "Someone in this recurring expense has left the group. Delete it and create a new one.",
+      code: "NOT_A_MEMBER",
+      userId: String(outsider.userId),
+    });
+  }
+
+  if (existing.endDate && new Date(existing.endDate).getTime() < Date.now()) {
+    return res.status(409).json({ error: "This recurring expense has already ended.", code: "ENDED" });
+  }
+
+  existing.nextOccurrence = nextOccurrenceFrom(new Date(existing.nextOccurrence), existing.frequency);
+  existing.isActive = true;
+  await existing.save();
+  return res.json(existing.toJSON());
+});
+
+/** Deletes the schedule only. Expenses it already created stay in the group. */
+recurringRouter.delete("/:id", async (req: AuthedRequest, res: Response) => {
+  const existing = await RecurringExpenseModel.findById(req.params.id);
+  if (!existing) return res.status(404).json({ error: "Not found" });
+
+  const isMember = await assertMembership(String(existing.groupId), req.userId!);
+  if (!isMember) return res.status(403).json({ error: "Not a member of this group" });
+
+  await existing.deleteOne();
+  return res.json({ deleted: true });
+});

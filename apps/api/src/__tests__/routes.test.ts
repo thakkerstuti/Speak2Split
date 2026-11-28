@@ -161,6 +161,8 @@ describe("ObjectId validation", () => {
     ["GET", "/documents/abc/download"],
     ["DELETE", "/documents/abc"],
     ["POST", "/recurring-expenses/zzz/pause"],
+    ["POST", "/recurring-expenses/zzz/resume"],
+    ["DELETE", "/recurring-expenses/zzz"],
     ["GET", "/templates/bad/resolve?groupId=507f1f77bcf86cd799439011"],
     ["GET", "/templates?groupId=bad"],
     ["POST", "/notifications/bad/read"],
@@ -469,6 +471,78 @@ describe("recurring expense membership", () => {
     expect(expenses.docs[0].participants.map((p: any) => p.userId).sort()).toEqual([a._id, b._id].sort());
     expect(recurring.docs.find((r) => r._id === left.body.id)!.isActive).toBe(false);
     warn.mockRestore();
+  });
+});
+
+// ---------------------------------------------------------------------------
+describe("recurring expense pause / resume / delete", () => {
+  const create = async (g: Doc, owner: Doc, participants: Doc[], startDate: Date) =>
+    call("POST", "/recurring-expenses", owner, {
+      groupId: g._id,
+      title: "WiFi",
+      amount: 600,
+      splitMethod: "EQUAL",
+      payers: [{ userId: owner._id, amountPaid: 600 }],
+      participants: participants.map((p) => ({ userId: p._id })),
+      frequency: "WEEKLY",
+      startDate: startDate.toISOString(),
+    });
+
+  it("resumes a paused schedule and skips occurrences missed while paused", async () => {
+    const a = mkUser("Arjun");
+    const b = mkUser("Bela");
+    const g = mkGroup("Flat", [a, b]);
+    const created = await create(g, a, [a, b], new Date(Date.now() - 20 * DAY));
+    expect(created.status).toBe(201);
+
+    expect((await call("POST", `/recurring-expenses/${created.body.id}/pause`, b)).status).toBe(200);
+    const row = () => recurring.docs.find((r) => r._id === created.body.id)!;
+    expect(row().isActive).toBe(false);
+
+    const resumed = await call("POST", `/recurring-expenses/${created.body.id}/resume`, b);
+    expect(resumed.status).toBe(200);
+    expect(row().isActive).toBe(true);
+    const next = new Date(row().nextOccurrence).getTime();
+    expect(next).toBeGreaterThanOrEqual(Date.now() - 5000);
+    expect(next).toBeLessThanOrEqual(Date.now() + 7 * DAY);
+  });
+
+  it("refuses to resume when someone in the split has left the group", async () => {
+    const a = mkUser("Arjun");
+    const b = mkUser("Bela");
+    const g = mkGroup("Flat", [a, b]);
+    const created = await create(g, a, [a, b], new Date());
+    await call("POST", `/recurring-expenses/${created.body.id}/pause`, a);
+    members.docs.find((m) => m.userId === b._id)!.status = "LEFT";
+
+    const r = await call("POST", `/recurring-expenses/${created.body.id}/resume`, a);
+    expect(r.status).toBe(409);
+    expect(r.body.code).toBe("NOT_A_MEMBER");
+    expect(recurring.docs[0].isActive).toBe(false);
+  });
+
+  it("only lets group members resume or delete", async () => {
+    const a = mkUser("Arjun");
+    const outsider = mkUser("Omar");
+    const g = mkGroup("Flat", [a]);
+    const created = await create(g, a, [a], new Date());
+
+    expect((await call("POST", `/recurring-expenses/${created.body.id}/resume`, outsider)).status).toBe(403);
+    expect((await call("DELETE", `/recurring-expenses/${created.body.id}`, outsider)).status).toBe(403);
+    expect(recurring.docs).toHaveLength(1);
+  });
+
+  it("deletes the schedule but keeps expenses it already created", async () => {
+    const a = mkUser("Arjun");
+    const g = mkGroup("Flat", [a]);
+    const created = await create(g, a, [a], new Date(Date.now() - DAY));
+    await runRecurringGeneration();
+    expect(expenses.docs).toHaveLength(1);
+
+    const r = await call("DELETE", `/recurring-expenses/${created.body.id}`, a);
+    expect(r.status).toBe(200);
+    expect(recurring.docs).toHaveLength(0);
+    expect(expenses.docs).toHaveLength(1);
   });
 });
 
