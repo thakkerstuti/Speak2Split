@@ -69,6 +69,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="groups/shopping-list" options={{ href: null }} />
       <Tabs.Screen name="groups/templates" options={{ href: null }} />
       <Tabs.Screen name="groups/documents" options={{ href: null }} />
+      <Tabs.Screen name="groups/recurring" options={{ href: null }} />
       <Tabs.Screen name="search" options={{ href: null }} />
     </Tabs>
   );

@@ -256,6 +256,43 @@ export const settlementsApi = {
   complete: (settlementId: string) => api.post(`/settlements/${settlementId}/complete`).then((r) => r.data),
 };
 
+export type RecurringFrequency = "DAILY" | "WEEKLY" | "BIWEEKLY" | "MONTHLY" | "YEARLY";
+
+export interface RecurringExpense {
+  id: string;
+  groupId: string;
+  title: string;
+  amount: number;
+  category: string;
+  splitMethod: string;
+  frequency: RecurringFrequency;
+  startDate: string;
+  endDate?: string;
+  nextOccurrence: string;
+  lastGeneratedAt?: string;
+  isActive: boolean;
+  payerConfig: { userId: string; amountPaid: number }[];
+  participantConfig: { userId: string }[];
+}
+
+export const recurringApi = {
+  list: (groupId: string) => api.get<RecurringExpense[]>(`/recurring-expenses/group/${groupId}`).then((r) => r.data),
+  create: (input: {
+    groupId: string;
+    title: string;
+    amount: number;
+    category?: string;
+    splitMethod: "EQUAL";
+    payers: ExpensePayerInput[];
+    participants: { userId: string }[];
+    frequency: RecurringFrequency;
+    startDate: string;
+  }) => api.post<RecurringExpense>("/recurring-expenses", input).then((r) => r.data),
+  pause: (id: string) => api.post(`/recurring-expenses/${id}/pause`).then((r) => r.data),
+  resume: (id: string) => api.post(`/recurring-expenses/${id}/resume`).then((r) => r.data),
+  delete: (id: string) => api.delete(`/recurring-expenses/${id}`).then((r) => r.data),
+};
+
 export const resolutionApi = {
   resolveNames: (groupId: string, mentions: string[]) =>
     api

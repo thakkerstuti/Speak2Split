@@ -4,7 +4,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import * as FileSystem from "expo-file-system";
 import * as Sharing from "expo-sharing";
-import { Download, Mic, UserPlus, ShoppingCart, LayoutTemplate, FileText, ArrowRight, Receipt, CheckCircle2 } from "lucide-react-native";
+import { Download, Mic, UserPlus, ShoppingCart, LayoutTemplate, FileText, ArrowRight, Receipt, CheckCircle2, Repeat } from "lucide-react-native";
 import { groupsApi, settlementsApi, expensesApi, exportsApi, contactsApi, SuggestedSettlement } from "../../../lib/api";
 import { useAuthStore } from "../../../store/auth-store";
 import { useGroupRealtime } from "../../../lib/useGroupRealtime";
@@ -171,6 +171,7 @@ export default function GroupDetailScreen() {
         <View style={styles.toolsRow}>
           <Chip icon={ShoppingCart} label="Shopping" onPress={() => router.push({ pathname: "/(tabs)/groups/shopping-list", params: { groupId } })} />
           <Chip icon={LayoutTemplate} label="Templates" onPress={() => router.push({ pathname: "/(tabs)/groups/templates", params: { groupId } })} />
+          <Chip icon={Repeat} label="Recurring" onPress={() => router.push({ pathname: "/(tabs)/groups/recurring", params: { groupId } })} />
           <Chip icon={FileText} label="Documents" onPress={() => router.push({ pathname: "/(tabs)/groups/documents", params: { groupId } })} />
         </View>
 
