@@ -6,11 +6,13 @@ import { Plus, Zap } from "lucide-react-native";
 import { templatesApi, expensesApi, ExpenseTemplate } from "../../../lib/api";
 import { colors, spacing, radius, typography } from "../../../lib/theme";
 import { IconButton, ScreenHeader } from "../../../components/ui";
+import { useAuthStore } from "../../../store/auth-store";
 
 export default function TemplatesScreen() {
   const { groupId } = useLocalSearchParams<{ groupId: string }>();
   const router = useRouter();
   const queryClient = useQueryClient();
+  const myId = useAuthStore((s) => s.user?.id);
   const [createVisible, setCreateVisible] = useState(false);
   const [name, setName] = useState("");
   const [title, setTitle] = useState("");
@@ -65,7 +67,9 @@ export default function TemplatesScreen() {
         amount: Number(resolved.amount),
         category: resolved.category,
         splitMethod: "EQUAL",
-        payers: [{ userId: participantIds[0], amountPaid: Number(resolved.amount) }],
+        // You are using the template, so you paid. Fall back to the first
+        // member only if you somehow aren't in the group's member list.
+        payers: [{ userId: myId && participantIds.includes(myId) ? myId : participantIds[0], amountPaid: Number(resolved.amount) }],
         participants: participantIds.map((userId) => ({ userId })),
         source: "TEMPLATE",
       });
