@@ -12,11 +12,13 @@ import {
   ViewStyle,
   StyleProp,
   TextStyle,
+  Image,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ArrowLeft, X } from "lucide-react-native";
 import { colors, fonts, radius, spacing, shadows } from "../lib/theme";
 import { avatarColors, initials, categoryMeta } from "../lib/format";
+import { haptic } from "../lib/haptics";
 
 // ---------------------------------------------------------------------------
 // Layout
@@ -97,7 +99,13 @@ export function Card({
   const base = [styles.card, padded && { padding: spacing.md }, style];
   if (!onPress) return <View style={base}>{children}</View>;
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [...base, pressed && styles.pressed]}>
+    <Pressable
+      onPress={() => {
+        haptic.tap();
+        onPress();
+      }}
+      style={({ pressed }) => [...base, pressed && styles.pressed]}
+    >
       {children}
     </Pressable>
   );
@@ -147,7 +155,11 @@ export function Button({
   const isDisabled = disabled || loading;
   return (
     <Pressable
-      onPress={onPress}
+      onPress={() => {
+        if (variant === "primary" || variant === "dark") haptic.press();
+        else haptic.tap();
+        onPress();
+      }}
       disabled={isDisabled}
       accessibilityRole="button"
       accessibilityState={{ disabled: !!isDisabled, busy: !!loading }}
@@ -203,7 +215,14 @@ export function Chip({
   const fg = selected ? colors.onDark : t.fg;
   return (
     <Pressable
-      onPress={onPress}
+      onPress={
+        onPress
+          ? () => {
+              haptic.select();
+              onPress();
+            }
+          : undefined
+      }
       disabled={!onPress}
       accessibilityRole={onPress ? "button" : undefined}
       accessibilityState={{ selected: !!selected }}
@@ -234,8 +253,31 @@ const CHIP_TONES = {
 // Identity & data display
 // ---------------------------------------------------------------------------
 
-export function Avatar({ name, size = 36, ring }: { name?: string | null; size?: number; ring?: boolean }) {
+export function Avatar({
+  name,
+  size = 36,
+  ring,
+  uri,
+}: {
+  name?: string | null;
+  size?: number;
+  ring?: boolean;
+  /** Profile photo (e.g. from Google). Falls back to coloured initials. */
+  uri?: string | null;
+}) {
   const c = avatarColors(name);
+  if (uri) {
+    return (
+      <Image
+        source={{ uri }}
+        accessibilityLabel={name ?? "Profile photo"}
+        style={[
+          { width: size, height: size, borderRadius: size / 2, backgroundColor: c.bg },
+          ring && { borderWidth: 2, borderColor: colors.card },
+        ]}
+      />
+    );
+  }
   return (
     <View
       style={[

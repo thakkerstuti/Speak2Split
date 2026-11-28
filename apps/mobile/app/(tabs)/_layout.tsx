@@ -2,7 +2,9 @@ import { View, Pressable, StyleSheet, Text } from "react-native";
 import { Tabs, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Home, Users, Contact2, User, Mic } from "lucide-react-native";
+import { LinearGradient } from "expo-linear-gradient";
 import { colors, fonts } from "../../lib/theme";
+import { haptic } from "../../lib/haptics";
 
 /** Raised center button: one tap starts listening — no group selection needed. */
 function SpeakTabButton() {
@@ -12,15 +14,18 @@ function SpeakTabButton() {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Add expense by voice"
-        onPress={() =>
+        onPress={() => {
+          haptic.press();
           router.push({
             pathname: "/(tabs)/add-expense",
             params: { mode: "voice", autostart: String(Date.now()), groupId: "" },
-          })
-        }
-        style={({ pressed }) => [styles.speakButton, pressed && { transform: [{ scale: 0.94 }] }]}
+          });
+        }}
+        style={({ pressed }) => [styles.speakButton, pressed && { transform: [{ scale: 0.92 }] }]}
       >
-        <Mic color={colors.onDark} size={26} strokeWidth={2.4} />
+        <LinearGradient colors={["#3B82F6", "#1E40AF"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.speakGradient}>
+          <Mic color={colors.onDark} size={26} strokeWidth={2.4} />
+        </LinearGradient>
       </Pressable>
       <Text style={styles.speakLabel}>Speak</Text>
     </View>
@@ -32,6 +37,7 @@ export default function TabsLayout() {
   const bottomPad = Math.max(insets.bottom, 10);
   return (
     <Tabs
+      screenListeners={{ tabPress: () => haptic.select() }}
       screenOptions={{
         headerShown: false,
         tabBarHideOnKeyboard: true,
@@ -78,6 +84,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
     alignItems: "center",
     justifyContent: "center",
+    overflow: "hidden",
     borderWidth: 4,
     borderColor: colors.card,
     shadowColor: colors.primary,
@@ -86,5 +93,6 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 6 },
     elevation: 10,
   },
+  speakGradient: { width: "100%", height: "100%", alignItems: "center", justifyContent: "center" },
   speakLabel: { fontFamily: fonts.semibold, fontSize: 11, color: colors.primary, marginTop: 2 },
 });
