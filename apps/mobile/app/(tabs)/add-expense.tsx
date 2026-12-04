@@ -33,7 +33,7 @@ import { groupsApi, expensesApi, api, contactsApi, Group, CreateExpenseInput } f
 import { useAuthStore } from "../../store/auth-store";
 import { usePrefsStore } from "../../store/prefs-store";
 import { useVoiceCapture } from "../../lib/useVoiceCapture";
-import { colors, spacing, radius, fonts, shadows, themed } from "../../lib/theme";
+import { colors, spacing, radius, fonts, shadows, themed, onGradient } from "../../lib/theme";
 import { CATEGORIES, categoryMeta, equalShares, firstName, formatINR, normalizeCategory } from "../../lib/format";
 import { planSplit, payersMatchTotal, SplitState, SplitProblem } from "../../lib/split";
 import { Avatar, Button, Card, Chip, ScreenHeader, Sheet } from "../../components/ui";
@@ -1579,7 +1579,7 @@ const styles = themed(() => ({
     shadowOffset: { width: 0, height: 10 },
     elevation: 8,
   },
-  spinner: { width: 40, height: 40, borderRadius: 20, borderWidth: 4, borderColor: "rgba(255,255,255,0.35)", borderTopColor: colors.onDark },
+  spinner: { width: 40, height: 40, borderRadius: 20, borderWidth: 4, borderColor: onGradient.border, borderTopColor: colors.onDark },
   orbTitle: { fontFamily: fonts.extrabold, fontSize: 24, color: colors.textPrimary, marginTop: spacing.md, letterSpacing: -0.5 },
   orbSubtitle: { fontFamily: fonts.medium, fontSize: 14, color: colors.textSecondary, marginTop: 6, textAlign: "center" },
 

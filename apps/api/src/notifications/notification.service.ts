@@ -16,6 +16,7 @@ export type NotificationType =
   | "RECURRING_EXPENSE_CREATED"
   | "COMMENT_ADDED"
   | "SHOPPING_ITEM_UPDATED"
+  | "TRIP_RECAP"
   | "OTHER";
 
 export type NotificationChannel = "IN_APP" | "PUSH" | "EMAIL" | "WHATSAPP";

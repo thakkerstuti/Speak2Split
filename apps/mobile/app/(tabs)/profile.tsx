@@ -3,11 +3,12 @@ import { View, Text, StyleSheet, Alert, ScrollView } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import Constants from "expo-constants";
-import { Bell, FileDown, Users, Mic, LogOut, ChevronRight, Contact2, Mail } from "lucide-react-native";
+import { Bell, FileDown, Users, Mic, LogOut, ChevronRight, Contact2, Mail, Shuffle, MessageCircle } from "lucide-react-native";
 import { useAuthStore } from "../../store/auth-store";
-import { colors, spacing, radius, fonts, setThemePreference, ThemePreference, useTheme, themed } from "../../lib/theme";
+import { colors, spacing, radius, fonts, setThemePreference, ThemePreference, useTheme, themed, onGradient } from "../../lib/theme";
 import { Avatar, Button, Card, Chip, ListRow, ScreenHeader } from "../../components/ui";
 import { useToast } from "../../components/Toast";
+import { BuddyAvatar, nextBuddyLook, useBuddySeed } from "../../components/Buddy";
 import { FadeIn, GradientCard } from "../../components/motion";
 import { groupsApi, contactsApi, notificationsApi } from "../../lib/api";
 
@@ -29,6 +30,8 @@ export default function ProfileScreen() {
   const logout = useAuthStore((s) => s.logout);
   const { preference: theme } = useTheme();
   const toast = useToast();
+  const buddySeed = useBuddySeed(user?.id);
+  const [buddyWave, setBuddyWave] = useState(0);
   const [testingEmail, setTestingEmail] = useState(false);
   const sendTestEmail = async () => {
     if (testingEmail) return;
@@ -114,6 +117,18 @@ export default function ProfileScreen() {
           />
         </Card>
 
+        <Card style={[{ marginTop: spacing.md }, styles.buddyCard]}>
+          <BuddyAvatar key={buddyWave} seed={buddySeed} size={84} waving={buddyWave > 0} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.sectionTitle}>Your Buddy</Text>
+            <Text style={styles.buddyText}>Made just for you. Tap Buddy on Home to ask about your money.</Text>
+            <View style={styles.themeRow}>
+              <Chip label="New look" icon={Shuffle} onPress={() => { nextBuddyLook(); setBuddyWave((n) => n + 1); }} />
+              <Chip label="Talk to Buddy" icon={MessageCircle} onPress={() => router.push("/(tabs)/assistant")} />
+            </View>
+          </View>
+        </Card>
+
         <Card style={{ marginTop: spacing.md }}>
           <Text style={styles.sectionTitle}>Appearance</Text>
           <View style={styles.themeRow}>
@@ -145,28 +160,30 @@ const styles = themed(() => ({
   container: { flex: 1, backgroundColor: colors.bg },
   body: { paddingHorizontal: spacing.lg, paddingBottom: 120 },
   profileCard: { alignItems: "center", paddingVertical: spacing.lg },
-  avatarRing: { padding: 3, borderRadius: 44, backgroundColor: "rgba(255,255,255,0.3)" },
+  avatarRing: { padding: 3, borderRadius: 44, backgroundColor: onGradient.border },
   name: { fontFamily: fonts.bold, fontSize: 21, color: colors.onDark, marginTop: spacing.sm, letterSpacing: -0.3 },
-  email: { fontFamily: fonts.medium, fontSize: 13, color: "#E0E7FF", marginTop: 2 },
+  email: { fontFamily: fonts.medium, fontSize: 13, color: onGradient.soft, marginTop: 2 },
   providerRow: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: spacing.xs, marginTop: spacing.md },
-  providerChip: { backgroundColor: "rgba(255,255,255,0.16)", borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 5 },
+  providerChip: { backgroundColor: onGradient.glass, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 5 },
   providerText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.onDark },
   statsRow: {
     flexDirection: "row",
     alignItems: "center",
     marginTop: spacing.md,
-    backgroundColor: "rgba(255,255,255,0.12)",
+    backgroundColor: onGradient.glassSubtle,
     borderRadius: radius.md,
     paddingVertical: 10,
     alignSelf: "stretch",
   },
   stat: { flex: 1, alignItems: "center" },
   statValue: { fontFamily: fonts.extrabold, fontSize: 20, color: colors.onDark },
-  statLabel: { fontFamily: fonts.semibold, fontSize: 11, color: "#C7D2FE", marginTop: 1 },
-  statDivider: { width: 1, height: 28, backgroundColor: "rgba(255,255,255,0.2)" },
+  statLabel: { fontFamily: fonts.semibold, fontSize: 11, color: onGradient.faint, marginTop: 1 },
+  statDivider: { width: 1, height: 28, backgroundColor: onGradient.glassStrong },
   listCard: { marginTop: spacing.md, paddingHorizontal: spacing.md },
   rowIcon: { width: 38, height: 38, borderRadius: 12, alignItems: "center", justifyContent: "center" },
   sectionTitle: { fontFamily: fonts.bold, fontSize: 16, color: colors.textPrimary },
+  buddyCard: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  buddyText: { fontFamily: fonts.regular, fontSize: 13, color: colors.textSecondary, marginTop: 2, lineHeight: 18 },
   themeRow: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, marginTop: spacing.sm + 2 },
   tipCard: { marginTop: spacing.md, backgroundColor: colors.primaryLight, borderColor: colors.primaryMuted },
   tipTitle: { fontFamily: fonts.bold, fontSize: 16, color: colors.primaryDeep },

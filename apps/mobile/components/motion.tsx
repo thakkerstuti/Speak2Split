@@ -13,7 +13,7 @@ import Animated, {
 import { LinearGradient } from "expo-linear-gradient";
 import { Check } from "lucide-react-native";
 import { haptic } from "../lib/haptics";
-import { colors, shadows, themed } from "../lib/theme";
+import { colors, shadows, themed, gradients, onGradient, confettiColors } from "../lib/theme";
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -86,7 +86,7 @@ export function FadeIn({
 export function GradientCard({
   children,
   style,
-  colors = ["#2563EB", "#1E1B4B"],
+  colors = gradients.brand,
 }: {
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
@@ -169,7 +169,7 @@ export function GrowBar({ fraction, color, height = 8, delay = 0 }: { fraction: 
   );
 }
 
-const CONFETTI = ["#2563EB", "#10B981", "#F59E0B", "#8B5CF6", "#EF4444", "#3B82F6"];
+const CONFETTI = confettiColors;
 
 /** One confetti piece flying out from the centre. */
 function ConfettiPiece({ angle, dist, color, w, i }: { angle: number; dist: number; color: string; w: number; i: number }) {
@@ -224,5 +224,5 @@ export function SuccessBurst({ size = 84, confetti = true }: { size?: number; co
 
 const styles = themed(() => ({
   gradient: { borderRadius: 24, padding: 22, overflow: "hidden" },
-  orb: { position: "absolute", borderRadius: 999, backgroundColor: "#FFFFFF" },
+  orb: { position: "absolute", borderRadius: 999, backgroundColor: onGradient.text },
 }));

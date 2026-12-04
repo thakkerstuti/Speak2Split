@@ -169,6 +169,46 @@ export interface NotificationPreference {
   enabled: boolean;
 }
 
+export interface AssistantMessage {
+  role: "user" | "assistant";
+  text: string;
+}
+export interface AssistantAnswer {
+  reply: string;
+  suggestions: string[];
+  provider: string;
+  status: "ok" | "offline";
+}
+export const assistantApi = {
+  /** Ask Buddy. Read-only: Buddy explains balances and the app, never changes data. */
+  chat: (input: { message: string; mode: "help" | "roast"; history: AssistantMessage[] }) =>
+    api.post<AssistantAnswer>("/assistant/chat", input, { timeout: 45000 }).then((r) => r.data),
+};
+
+export interface RecapAward {
+  key: string;
+  title: string;
+  userId: string;
+  displayName: string;
+  detail: string;
+}
+export interface GroupRecap {
+  group: { id: string; name: string; type: string };
+  from: string | null;
+  to: string | null;
+  days: number;
+  totalSpent: number;
+  expenseCount: number;
+  memberCount: number;
+  categories: { category: string; amount: number; pct: number }[];
+  biggestExpense: { title: string; amount: number; paidBy: string } | null;
+  members: { userId: string; displayName: string; isGuest: boolean; paid: number; share: number; expensesAdded: number; netBalance: number }[];
+  awards: RecapAward[];
+}
+export const recapApi = {
+  forGroup: (groupId: string) => api.get<GroupRecap>(`/recap/group/${groupId}`).then((r) => r.data),
+};
+
 export const notificationsApi = {
   list: () => api.get<Notification[]>("/notifications").then((r) => r.data),
   markRead: (id: string) => api.post(`/notifications/${id}/read`).then((r) => r.data),

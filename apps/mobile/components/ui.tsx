@@ -16,7 +16,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ArrowLeft, X } from "lucide-react-native";
-import { colors, fonts, radius, spacing, shadows, themed } from "../lib/theme";
+import { colors, fonts, radius, spacing, shadows, themed, scrims } from "../lib/theme";
 import { avatarColors, initials, categoryMeta } from "../lib/format";
 import { haptic } from "../lib/haptics";
 
@@ -547,7 +547,7 @@ const styles = themed(() => ({
   emptyTitle: { fontFamily: fonts.bold, fontSize: 16, color: colors.textPrimary, textAlign: "center" },
   emptyBody: { fontFamily: fonts.regular, fontSize: 14, color: colors.textSecondary, textAlign: "center", marginTop: 4, lineHeight: 20 },
 
-  sheetOverlay: { flex: 1, backgroundColor: "rgba(15, 23, 42, 0.45)", justifyContent: "flex-end" },
+  sheetOverlay: { flex: 1, backgroundColor: scrims.sheet, justifyContent: "flex-end" },
   sheet: {
     backgroundColor: colors.bgElevated,
     borderTopLeftRadius: 28,

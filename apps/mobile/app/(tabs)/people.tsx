@@ -4,7 +4,7 @@ import * as Contacts from "expo-contacts";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { UserPlus, RefreshCw } from "lucide-react-native";
 import { contactsApi } from "../../lib/api";
-import { colors, spacing, radius, typography, themed } from "../../lib/theme";
+import { colors, spacing, radius, typography, themed, scrims } from "../../lib/theme";
 import { IconButton, ScreenHeader } from "../../components/ui";
 import { useToast } from "../../components/Toast";
 
@@ -171,7 +171,7 @@ const styles = themed(() => ({
   name: { color: colors.textPrimary, fontSize: 15, fontWeight: "600" },
   muted: { color: colors.textMuted, fontSize: 13 },
   empty: { alignItems: "center", paddingTop: spacing.xl },
-  modalOverlay: { flex: 1, backgroundColor: "#00000090", justifyContent: "flex-end" },
+  modalOverlay: { flex: 1, backgroundColor: scrims.modal, justifyContent: "flex-end" },
   modalCard: { backgroundColor: colors.bgElevated, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: spacing.lg },
   modalTitle: { ...typography.title, color: colors.textPrimary, marginBottom: spacing.xs },
   input: { backgroundColor: colors.card, borderRadius: 14, borderWidth: 1, borderColor: colors.border, padding: spacing.md, color: colors.textPrimary, fontSize: 16, marginTop: spacing.md },

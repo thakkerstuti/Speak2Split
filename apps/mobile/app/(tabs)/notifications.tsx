@@ -2,10 +2,10 @@ import { useMemo, useState } from "react";
 import { View, Text, StyleSheet, FlatList, Pressable, ActivityIndicator, Modal, Switch, ScrollView } from "react-native";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { Settings, ChevronLeft, Home, Receipt, HandCoins, Users2, BarChart3, Bell, CheckCircle2, RefreshCw } from "lucide-react-native";
+import { Settings, ChevronLeft, Home, Receipt, HandCoins, Users2, BarChart3, Bell, CheckCircle2, RefreshCw, PartyPopper } from "lucide-react-native";
 import { notificationsApi, Notification } from "../../lib/api";
-import { colors, spacing, radius, typography, fonts, themed } from "../../lib/theme";
-import { IconButton, ScreenHeader } from "../../components/ui";
+import { colors, spacing, radius, typography, fonts, themed, brand, scrims } from "../../lib/theme";
+import { EmptyState, IconButton, ScreenHeader } from "../../components/ui";
 
 const NOTIFICATION_TYPES = [
   "EXPENSE_ADDED", "SETTLEMENT_CREATED", "SETTLEMENT_COMPLETED", "GROUP_INVITATION",
@@ -28,63 +28,11 @@ const TYPE_ICON: Record<string, { icon: any; bg: string }> = {
   SETTLEMENT_CREATED: { icon: CheckCircle2, get bg() { return colors.purple; } },
   SETTLEMENT_COMPLETED: { icon: CheckCircle2, get bg() { return colors.purple; } },
   GROUP_INVITATION: { icon: RefreshCw, get bg() { return colors.orange; } },
+  TRIP_RECAP: { icon: PartyPopper, get bg() { return colors.purple; } },
   RECURRING_EXPENSE_CREATED: { icon: BarChart3, get bg() { return colors.warning; } },
   OTHER: { icon: Bell, get bg() { return colors.primary; } },
 };
 
-// Fallback demo data to guarantee gorgeous visual preview matching mockup if backend list is empty
-const DEMO_NOTIFICATIONS: Notification[] = [
-  {
-    id: "demo-1",
-    groupId: null,
-    data: null,
-    readAt: null,
-    type: "PAYMENT_REMINDER",
-    title: "Rent Reminder",
-    body: "Don't forget! Rent is due in 3 days. Tap to check your share.",
-    createdAt: new Date(Date.now() - 60000).toISOString(),
-  },
-  {
-    id: "demo-2",
-    groupId: null,
-    data: null,
-    readAt: null,
-    type: "EXPENSE_ADDED",
-    title: "New Expense Added!",
-    body: "Emily just logged Groceries — $85. Tap to view details.",
-    createdAt: new Date(Date.now() - 120000).toISOString(),
-  },
-  {
-    id: "demo-3",
-    groupId: null,
-    data: null,
-    readAt: null,
-    type: "SETTLEMENT_COMPLETED",
-    title: "Settlement Complete",
-    body: "Michael has settled his balance. Your group is now even.",
-    createdAt: new Date(Date.now() - 86400000 * 2).toISOString(),
-  },
-  {
-    id: "demo-4",
-    groupId: null,
-    data: null,
-    readAt: null,
-    type: "GROUP_INVITATION",
-    title: "Split Updated",
-    body: "Sarah adjusted the Wi-Fi bill split. Tap to review changes.",
-    createdAt: new Date(Date.now() - 86400000 * 3).toISOString(),
-  },
-  {
-    id: "demo-5",
-    groupId: null,
-    data: null,
-    readAt: null,
-    type: "RECURRING_EXPENSE_CREATED",
-    title: "Monthly Report Ready",
-    body: "August expense summary is here. See how much you spent on food, rent & utilities.",
-    createdAt: new Date(Date.now() - 86400000 * 4).toISOString(),
-  },
-];
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -109,7 +57,7 @@ export default function NotificationsScreen() {
 
   const sections = useMemo(() => {
     const rawData = notificationsQuery.data;
-    const data = (rawData && rawData.length > 0) ? rawData : DEMO_NOTIFICATIONS;
+    const data = rawData ?? [];
     const now = Date.now();
     const recent = data.filter((n) => now - new Date(n.createdAt).getTime() < DAY_MS);
     const older = data.filter((n) => now - new Date(n.createdAt).getTime() >= DAY_MS);
@@ -121,6 +69,10 @@ export default function NotificationsScreen() {
 
   const onPressNotification = (n: Notification) => {
     if (!n.readAt) markReadMutation.mutate(n.id);
+    const groupId = (n.data?.groupId as string | undefined) ?? n.groupId ?? undefined;
+    if (!groupId) return;
+    if (n.type === "TRIP_RECAP") router.push({ pathname: "/(tabs)/groups/recap", params: { groupId } });
+    else router.push(`/(tabs)/groups/${groupId}`);
   };
 
   const relativeTime = (iso: string) => {
@@ -155,6 +107,11 @@ export default function NotificationsScreen() {
         contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl + 20 }}
         data={sections}
         keyExtractor={(s) => s.title}
+        ListEmptyComponent={
+          notificationsQuery.isLoading ? null : (
+            <EmptyState icon={Bell} title="You're all caught up" body="New expenses, payments and reminders from your groups will show up here." />
+          )
+        }
         renderItem={({ item: section }) => (
           <View style={{ marginBottom: spacing.lg }}>
             <Text style={styles.sectionHeaderTitle}>{section.title}</Text>
@@ -281,7 +238,7 @@ const styles = themed(() => ({
     borderRadius: 20,
     padding: spacing.md,
     marginBottom: spacing.md,
-    shadowColor: "#0F172A",
+    shadowColor: brand.ink,
     shadowOpacity: 0.03,
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 4 },
@@ -301,7 +258,7 @@ const styles = themed(() => ({
   rowTime: { color: colors.textMuted, fontSize: 12, fontFamily: fonts.medium, marginLeft: spacing.xs },
   rowBody: { color: colors.textSecondary, fontSize: 13, fontFamily: fonts.medium, marginTop: 4, lineHeight: 18 },
   unreadDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.primary, marginLeft: 4 },
-  modalOverlay: { flex: 1, backgroundColor: "#00000055", justifyContent: "flex-end" },
+  modalOverlay: { flex: 1, backgroundColor: scrims.modal, justifyContent: "flex-end" },
   modalCard: { backgroundColor: colors.card, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, padding: spacing.lg },
   modalTitle: { ...typography.title, color: colors.textPrimary, marginBottom: spacing.md },
   prefGroup: { marginBottom: spacing.md, paddingBottom: spacing.sm, borderBottomWidth: 1, borderBottomColor: colors.border },

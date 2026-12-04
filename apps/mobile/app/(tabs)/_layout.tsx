@@ -3,7 +3,7 @@ import { Tabs, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Home, Users, Contact2, User, Mic } from "lucide-react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import { colors, fonts, themed } from "../../lib/theme";
+import { colors, fonts, themed, gradients, brand } from "../../lib/theme";
 import { haptic } from "../../lib/haptics";
 
 /** Raised center button: one tap starts listening — no group selection needed. */
@@ -23,7 +23,7 @@ function SpeakTabButton() {
         }}
         style={({ pressed }) => [styles.speakButton, pressed && { transform: [{ scale: 0.92 }] }]}
       >
-        <LinearGradient colors={["#3B82F6", "#1E40AF"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.speakGradient}>
+        <LinearGradient colors={gradients.speak} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.speakGradient}>
           <Mic color={colors.onDark} size={26} strokeWidth={2.4} />
         </LinearGradient>
       </Pressable>
@@ -50,7 +50,7 @@ export default function TabsLayout() {
           paddingTop: 8,
           paddingBottom: bottomPad,
           elevation: 12,
-          shadowColor: "#0F172A",
+          shadowColor: brand.ink,
           shadowOffset: { width: 0, height: -4 },
           shadowOpacity: 0.05,
           shadowRadius: 12,
@@ -71,7 +71,9 @@ export default function TabsLayout() {
       <Tabs.Screen name="groups/templates" options={{ href: null }} />
       <Tabs.Screen name="groups/documents" options={{ href: null }} />
       <Tabs.Screen name="groups/recurring" options={{ href: null }} />
+      <Tabs.Screen name="groups/recap" options={{ href: null }} />
       <Tabs.Screen name="search" options={{ href: null }} />
+      <Tabs.Screen name="assistant" options={{ href: null, tabBarStyle: { display: "none" } }} />
     </Tabs>
   );
 }

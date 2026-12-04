@@ -50,6 +50,9 @@ import { saveFile } from "../documents/storage";
 import { clearAiEnv } from "../services/ai/__tests__/helpers";
 import { resetAiWarnings, resetAssemblyAiCircuitBreaker } from "../services/ai";
 import { resetMailer } from "../notifications/mailer";
+import { resetAssistantLimits } from "../assistant/assistant.router";
+import { notify } from "../notifications/notification.service";
+import { runRecapThrowbacks } from "../recap/throwback";
 
 // Voice parsing must not call any external LLM in tests — with no keys set,
 // the parser uses its offline heuristic.
@@ -459,6 +462,133 @@ describe("POST /notifications/test-email", () => {
     expect(r.status).toBe(502);
     expect(r.body.error).toMatch(/Render's free plan blocks it/);
     expect(r.body.error).not.toContain("app-password");
+  });
+});
+
+describe("POST /assistant/chat (Buddy)", () => {
+  beforeEach(() => {
+    clearAiEnv();
+    resetAiWarnings();
+    resetAssistantLimits();
+  });
+
+  it("answers from the user's real balances (offline, no AI keys) and only with first names", async () => {
+    const a = mkUser("Stuti Thakker");
+    const b = mkUser("Rahul Mehta");
+    const g = mkGroup("Goa", [a, b]);
+    expenses.insert({
+      groupId: g._id,
+      title: "Dinner",
+      amount: 1200,
+      category: "food",
+      expenseDate: new Date(),
+      createdById: a._id,
+      payers: [{ userId: a._id, amountPaid: 1200 }],
+      participants: [{ userId: a._id, shareAmount: 600 }, { userId: b._id, shareAmount: 600 }],
+    });
+    const r = await call("POST", "/assistant/chat", a, { message: "How much does Rahul owe me?" });
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ status: "offline", provider: "offline" });
+    expect(r.body.reply).toBe("Rahul owes you ₹600 in Goa.");
+    expect(r.body.reply).not.toContain("Mehta");
+  });
+
+  it("only sees the caller's own groups", async () => {
+    const a = mkUser("Stuti");
+    const x = mkUser("Xavier");
+    const y = mkUser("Yash");
+    const g = mkGroup("Secret trip", [x, y]);
+    expenses.insert({
+      groupId: g._id, title: "Hotel", amount: 1000, createdById: x._id, expenseDate: new Date(),
+      payers: [{ userId: x._id, amountPaid: 1000 }],
+      participants: [{ userId: x._id, shareAmount: 500 }, { userId: y._id, shareAmount: 500 }],
+    });
+    const r = await call("POST", "/assistant/chat", a, { message: "what's my balance?" });
+    expect(r.status).toBe(200);
+    expect(r.body.reply).not.toContain("Secret trip");
+    expect(r.body.reply).toMatch(/settled up/);
+  });
+
+  it("validates input and rate-limits to 30 messages an hour", async () => {
+    const a = mkUser("Stuti");
+    expect((await call("POST", "/assistant/chat", a, { message: "" })).status).toBe(400);
+    expect((await call("POST", "/assistant/chat", a, { message: "hi", mode: "evil" })).status).toBe(400);
+    for (let i = 0; i < 30; i++) await call("POST", "/assistant/chat", a, { message: "hi" });
+    const r = await call("POST", "/assistant/chat", a, { message: "hi" });
+    expect(r.status).toBe(429);
+  });
+
+  it("requires sign-in", async () => {
+    expect((await call("POST", "/assistant/chat", undefined, { message: "hi" })).status).toBe(401);
+  });
+});
+
+describe("group recap (Goa Wrapped)", () => {
+  const exp = (g: Doc, creator: Doc, title: string, amount: number, category: string, payer: Doc, shares: [Doc, number][], daysAgo = 0) =>
+    expenses.insert({
+      groupId: g._id,
+      title,
+      amount,
+      category,
+      createdById: creator._id,
+      expenseDate: new Date(Date.now() - daysAgo * 86_400_000),
+      payers: [{ userId: payer._id, amountPaid: amount }],
+      participants: shares.map(([u, share]) => ({ userId: u._id, shareAmount: share })),
+    });
+
+  it("computes totals and data-based awards for each person", async () => {
+    const a = mkUser("Stuti");
+    const b = mkUser("Rahul");
+    const c = mkUser("Aisha");
+    const g = mkGroup("Goa", [a, b, c]);
+    exp(g, a, "Dinner", 1200, "dinner", a, [[a, 400], [b, 400], [c, 400]]);
+    exp(g, b, "Pizza", 600, "food", b, [[b, 600]]);
+    exp(g, a, "Cab", 300, "taxi", c, [[c, 300]]);
+
+    const r = await call("GET", `/recap/group/${g._id}`, a);
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ totalSpent: 2100, expenseCount: 3, memberCount: 3 });
+    expect(r.body.categories[0]).toMatchObject({ category: "food", amount: 1800, pct: 86 });
+    expect(r.body.biggestExpense).toMatchObject({ title: "Dinner", amount: 1200, paidBy: "Stuti" });
+    const award = (key: string) => r.body.awards.find((x: any) => x.key === key);
+    expect(award("foodie")).toMatchObject({ displayName: "Rahul", detail: "₹1,000 of their share on food" });
+    expect(award("banker")).toMatchObject({ displayName: "Stuti", detail: "paid ₹1,200 for the group" });
+    expect(award("road")).toMatchObject({ displayName: "Aisha" });
+    expect(award("bills")).toMatchObject({ displayName: "Stuti", detail: "added 2 expenses" });
+    expect(award("budget")).toMatchObject({ displayName: "Stuti" });
+    expect(award("pending")).toMatchObject({ displayName: "Rahul" });
+    expect(r.body.awards.map((x: any) => x.title).join(" ")).not.toMatch(/fat|ugly|handsome|pretty/i);
+  });
+
+  it("is members-only", async () => {
+    const a = mkUser("Stuti");
+    const outsider = mkUser("Omar");
+    const g = mkGroup("Goa", [a]);
+    expect((await call("GET", `/recap/group/${g._id}`, outsider)).status).toBe(403);
+  });
+
+  it("throwback: nudges once, only for groups quiet for 2-3 months with real activity", async () => {
+    const a = mkUser("Stuti");
+    const b = mkUser("Rahul");
+    const quiet = mkGroup("Goa", [a, b]);
+    const recent = mkGroup("Flat", [a, b]);
+    const ancient = mkGroup("Manali", [a, b]);
+    const tiny = mkGroup("Coffee", [a, b]);
+    for (let i = 0; i < 3; i++) exp(quiet, a, "Dinner", 300, "food", a, [[a, 150], [b, 150]], 70 + i);
+    for (let i = 0; i < 3; i++) exp(recent, a, "Milk", 100, "groceries", a, [[a, 50], [b, 50]], 10);
+    for (let i = 0; i < 3; i++) exp(ancient, a, "Hotel", 900, "hotel", a, [[a, 450], [b, 450]], 200);
+    for (let i = 0; i < 2; i++) exp(tiny, a, "Coffee", 80, "coffee", a, [[a, 40], [b, 40]], 70);
+    (notify as jest.Mock).mockClear();
+
+    const first = await runRecapThrowbacks(new Date());
+    expect(first.notifiedGroups).toBe(1);
+    const calls = (notify as jest.Mock).mock.calls.map((c) => c[0]);
+    expect(calls).toHaveLength(2);
+    expect(calls[0]).toMatchObject({ type: "TRIP_RECAP", title: "Looking back at Goa", data: { groupId: quiet._id, screen: "recap" } });
+    expect(groups.docs.find((x) => x._id === quiet._id)!.recapNotifiedAt).toBeTruthy();
+
+    const second = await runRecapThrowbacks(new Date());
+    expect(second.notifiedGroups).toBe(0);
   });
 });
 

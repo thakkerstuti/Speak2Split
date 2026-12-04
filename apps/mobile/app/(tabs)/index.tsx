@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { View, Text, StyleSheet, ScrollView, Pressable, RefreshControl } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
@@ -6,18 +6,39 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Search, Bell, Mic, Camera, Edit3, ChevronRight, Users, HandCoins, TrendingDown, TrendingUp, Sparkles } from "lucide-react-native";
 import { groupsApi, settlementsApi, expensesApi, notificationsApi } from "../../lib/api";
 import { useAuthStore } from "../../store/auth-store";
-import { colors, spacing, radius, fonts, shadows, themed } from "../../lib/theme";
+import { colors, spacing, radius, fonts, shadows, themed, onGradient } from "../../lib/theme";
 import { formatINR, formatShortDate, firstName, categoryMeta } from "../../lib/format";
 import { monthInsight } from "../../lib/insights";
-import { Avatar, AvatarStack, Card, CategoryIcon, EmptyState, IconButton, SectionHeader, Skeleton } from "../../components/ui";
+import { Avatar, AvatarStack, Button, Card, CategoryIcon, EmptyState, IconButton, SectionHeader, Sheet, Skeleton } from "../../components/ui";
 import { CountUp, FadeIn, GradientCard, GrowBar, PressableScale, PulseRing } from "../../components/motion";
 import { ThemeToggle } from "../../components/ThemeToggle";
+import { BuddyLauncher } from "../../components/BuddyLauncher";
+import { RecapCard, shareRecap } from "../../components/RecapCard";
+import { useBuddySeed } from "../../components/Buddy";
+import { useToast } from "../../components/Toast";
+import { Share2 } from "lucide-react-native";
 
 export default function DashboardScreen() {
   const user = useAuthStore((s) => s.user);
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [refreshing, setRefreshing] = useState(false);
+  const [recapOpen, setRecapOpen] = useState(false);
+  // Buddy slides to the edge while you scroll, so it never covers what you're reading.
+  const [buddyTucked, setBuddyTucked] = useState(false);
+  const untuckTimer = useRef<ReturnType<typeof setTimeout>>();
+  const tuckBuddy = () => {
+    clearTimeout(untuckTimer.current);
+    setBuddyTucked(true);
+  };
+  const untuckBuddySoon = () => {
+    clearTimeout(untuckTimer.current);
+    untuckTimer.current = setTimeout(() => setBuddyTucked(false), 900);
+  };
+  const [sharingRecap, setSharingRecap] = useState(false);
+  const recapRef = useRef<View>(null);
+  const buddySeed = useBuddySeed(user?.id);
+  const toast = useToast();
 
   const groupsQuery = useQuery({ queryKey: ["groups"], queryFn: groupsApi.list });
   const groupsKey = groupsQuery.data ? groupsQuery.data.map((g) => g.id).join(",") : "";
@@ -98,266 +119,294 @@ export default function DashboardScreen() {
   const vsLastMonth = insight.lastMonthShare > 0 ? (insight.myShare - insight.lastMonthShare) / insight.lastMonthShare : null;
 
   return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={{ paddingTop: insets.top + spacing.sm, paddingBottom: 120 }}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />}
-    >
-      {/* Header */}
-      <FadeIn index={0} style={styles.header}>
-        <Pressable onPress={() => router.push("/(tabs)/profile")} accessibilityLabel="Open profile">
-          <Avatar name={user?.displayName} uri={user?.avatarUrl} size={44} />
-        </Pressable>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.greeting}>{greeting}</Text>
-          <Text style={styles.name} numberOfLines={1}>
-            {firstName(user?.displayName)} 👋
-          </Text>
-        </View>
-        <ThemeToggle />
-        <IconButton icon={Search} label="Search" onPress={() => router.push("/(tabs)/search")} />
-        <IconButton icon={Bell} label="Notifications" badge={unread} onPress={() => router.push("/(tabs)/notifications")} />
-      </FadeIn>
-
-      {/* Balance */}
-      <FadeIn index={1} style={styles.pad}>
-        <GradientCard style={shadows.lg}>
-          <Text style={styles.balanceLabel}>YOUR NET BALANCE</Text>
-          {loadingBalances ? (
-            <Skeleton width={170} height={40} style={{ marginVertical: 10, backgroundColor: "rgba(255,255,255,0.15)" }} />
-          ) : (
-            <CountUp value={summary.net} format={(n) => formatINR(n, { sign: true })} style={styles.balanceAmount} />
-          )}
-          <Text style={styles.balanceCaption}>
-            {summary.net > 0.009 ? "Overall, friends owe you" : summary.net < -0.009 ? "Overall, you owe friends" : "You're all settled up ✨"}
-          </Text>
-          <View style={styles.balanceSplit}>
-            <View style={styles.balancePill}>
-              <View style={[styles.pillDot, { backgroundColor: "#FCA5A5" }]} />
-              <View>
-                <Text style={styles.splitLabel}>YOU OWE</Text>
-                <Text style={styles.splitValue}>{formatINR(summary.youOwe)}</Text>
-              </View>
-            </View>
-            <View style={styles.balancePill}>
-              <View style={[styles.pillDot, { backgroundColor: "#6EE7B7" }]} />
-              <View>
-                <Text style={styles.splitLabel}>YOU'RE OWED</Text>
-                <Text style={styles.splitValue}>{formatINR(summary.youAreOwed)}</Text>
-              </View>
-            </View>
-          </View>
-        </GradientCard>
-      </FadeIn>
-
-      {/* Voice-first quick add */}
-      <FadeIn index={2} style={styles.pad}>
-        <PressableScale onPress={speak} hapticStyle="press" style={styles.speakCard} accessibilityRole="button" accessibilityLabel="Add expense by voice">
-          <View style={styles.speakMicWrap}>
-            <PulseRing size={56} color={colors.primary} />
-            <PulseRing size={56} color={colors.primary} delay={900} />
-            <View style={styles.speakMic}>
-              <Mic color={colors.onDark} size={26} strokeWidth={2.4} />
-            </View>
-          </View>
+    <View style={{ flex: 1 }}>
+      <ScrollView
+        style={styles.container}
+        onScrollBeginDrag={tuckBuddy}
+        onScrollEndDrag={untuckBuddySoon}
+        onMomentumScrollBegin={tuckBuddy}
+        onMomentumScrollEnd={untuckBuddySoon}
+        contentContainerStyle={{ paddingTop: insets.top + spacing.sm, paddingBottom: 120 }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />}
+      >
+        {/* Header */}
+        <FadeIn index={0} style={styles.header}>
+          <Pressable onPress={() => router.push("/(tabs)/profile")} accessibilityLabel="Open profile">
+            <Avatar name={user?.displayName} uri={user?.avatarUrl} size={44} />
+          </Pressable>
           <View style={{ flex: 1 }}>
-            <Text style={styles.speakTitle}>Just say it</Text>
-            <Text style={styles.speakSub}>“Dinner 1200 with Rahul and Aisha”</Text>
+            <Text style={styles.greeting}>{greeting}</Text>
+            <Text style={styles.name} numberOfLines={1}>
+              {firstName(user?.displayName)}
+            </Text>
           </View>
-          <ChevronRight color={colors.primary} size={20} />
-        </PressableScale>
-        <View style={styles.quickRow}>
-          <QuickAction
-            icon={Camera}
-            label="Scan bill"
-            tint={colors.orange}
-            bg={colors.orangeSoft}
-            onPress={() => router.push({ pathname: "/(tabs)/add-expense", params: { mode: "receipt", groupId: "" } })}
-          />
-          <QuickAction
-            icon={Edit3}
-            label="Type it"
-            tint={colors.purple}
-            bg={colors.purpleSoft}
-            onPress={() => router.push({ pathname: "/(tabs)/add-expense", params: { mode: "manual", groupId: "" } })}
-          />
-          <QuickAction icon={Users} label="Groups" tint={colors.positiveDark} bg={colors.positiveSoft} onPress={() => router.push("/(tabs)/groups")} />
-        </View>
-      </FadeIn>
+          <ThemeToggle />
+          <IconButton icon={Search} label="Search" onPress={() => router.push("/(tabs)/search")} />
+          <IconButton icon={Bell} label="Notifications" badge={unread} onPress={() => router.push("/(tabs)/notifications")} />
+        </FadeIn>
 
-      {/* Someone owes you */}
-      {owedToMe ? (
-        <FadeIn index={3} style={styles.pad}>
-          <Card onPress={() => router.push(`/(tabs)/groups/${owedToMe.groupId}`)} style={styles.owedCard}>
-            <View style={styles.owedIcon}>
-              <HandCoins color={colors.positiveDark} size={20} />
+        {/* Balance */}
+        <FadeIn index={1} style={styles.pad}>
+          <GradientCard style={shadows.lg}>
+            <Text style={styles.balanceLabel}>YOUR NET BALANCE</Text>
+            {loadingBalances ? (
+              <Skeleton width={170} height={40} style={{ marginVertical: 10, backgroundColor: onGradient.divider }} />
+            ) : (
+              <CountUp value={summary.net} format={(n) => formatINR(n, { sign: true })} style={styles.balanceAmount} />
+            )}
+            <Text style={styles.balanceCaption}>
+              {summary.net > 0.009 ? "Overall, friends owe you" : summary.net < -0.009 ? "Overall, you owe friends" : "You're all settled up"}
+            </Text>
+            <View style={styles.balanceSplit}>
+              <View style={styles.balancePill}>
+                <View style={[styles.pillDot, { backgroundColor: onGradient.owe }]} />
+                <View>
+                  <Text style={styles.splitLabel}>YOU OWE</Text>
+                  <Text style={styles.splitValue}>{formatINR(summary.youOwe)}</Text>
+                </View>
+              </View>
+              <View style={styles.balancePill}>
+                <View style={[styles.pillDot, { backgroundColor: onGradient.owed }]} />
+                <View>
+                  <Text style={styles.splitLabel}>YOU'RE OWED</Text>
+                  <Text style={styles.splitValue}>{formatINR(summary.youAreOwed)}</Text>
+                </View>
+              </View>
+            </View>
+          </GradientCard>
+        </FadeIn>
+
+        {/* Voice-first quick add */}
+        <FadeIn index={2} style={styles.pad}>
+          <PressableScale onPress={speak} hapticStyle="press" style={styles.speakCard} accessibilityRole="button" accessibilityLabel="Add expense by voice">
+            <View style={styles.speakMicWrap}>
+              <PulseRing size={56} color={colors.primary} />
+              <PulseRing size={56} color={colors.primary} delay={900} />
+              <View style={styles.speakMic}>
+                <Mic color={colors.onDark} size={26} strokeWidth={2.4} />
+              </View>
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.owedTitle}>
-                {firstName(owedToMe.fromDisplayName)} owes you {formatINR(owedToMe.amount)}
-              </Text>
-              <Text style={styles.owedSub}>in {owedToMe.groupName} · tap to settle</Text>
+              <Text style={styles.speakTitle}>Just say it</Text>
+              <Text style={styles.speakSub}>“Dinner 1200 with Rahul and Aisha”</Text>
             </View>
-            <ChevronRight color={colors.textMuted} size={18} />
-          </Card>
+            <ChevronRight color={colors.primary} size={20} />
+          </PressableScale>
+          <View style={styles.quickRow}>
+            <QuickAction
+              icon={Camera}
+              label="Scan bill"
+              tint={colors.orange}
+              bg={colors.orangeSoft}
+              onPress={() => router.push({ pathname: "/(tabs)/add-expense", params: { mode: "receipt", groupId: "" } })}
+            />
+            <QuickAction
+              icon={Edit3}
+              label="Type it"
+              tint={colors.purple}
+              bg={colors.purpleSoft}
+              onPress={() => router.push({ pathname: "/(tabs)/add-expense", params: { mode: "manual", groupId: "" } })}
+            />
+            <QuickAction icon={Users} label="Groups" tint={colors.positiveDark} bg={colors.positiveSoft} onPress={() => router.push("/(tabs)/groups")} />
+          </View>
         </FadeIn>
-      ) : null}
 
-      {/* This month */}
-      {insight.count > 0 ? (
-        <FadeIn index={4} style={styles.pad}>
-          <SectionHeader title={`${monthName} so far`} />
-          <Card>
-            <View style={styles.monthTop}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.monthLabel}>Your share</Text>
-                <CountUp value={insight.myShare} format={(n) => formatINR(n)} style={styles.monthAmount} />
-                <Text style={styles.monthSub}>
-                  across {insight.count} {insight.count === 1 ? "expense" : "expenses"}
-                </Text>
+        {/* Someone owes you */}
+        {owedToMe ? (
+          <FadeIn index={3} style={styles.pad}>
+            <Card onPress={() => router.push(`/(tabs)/groups/${owedToMe.groupId}`)} style={styles.owedCard}>
+              <View style={styles.owedIcon}>
+                <HandCoins color={colors.positiveDark} size={20} />
               </View>
-              {vsLastMonth !== null ? (
-                <View style={[styles.trendPill, { backgroundColor: vsLastMonth > 0 ? colors.negativeSoft : colors.positiveSoft }]}>
-                  {vsLastMonth > 0 ? (
-                    <TrendingUp color={colors.negativeDark} size={14} strokeWidth={2.6} />
-                  ) : (
-                    <TrendingDown color={colors.positiveDark} size={14} strokeWidth={2.6} />
-                  )}
-                  <Text style={[styles.trendText, { color: vsLastMonth > 0 ? colors.negativeDark : colors.positiveDark }]}>
-                    {Math.abs(Math.round(vsLastMonth * 100))}% vs last month
+              <View style={{ flex: 1 }}>
+                <Text style={styles.owedTitle}>
+                  {firstName(owedToMe.fromDisplayName)} owes you {formatINR(owedToMe.amount)}
+                </Text>
+                <Text style={styles.owedSub}>in {owedToMe.groupName} · tap to settle</Text>
+              </View>
+              <ChevronRight color={colors.textMuted} size={18} />
+            </Card>
+          </FadeIn>
+        ) : null}
+
+        {/* This month */}
+        {insight.count > 0 ? (
+          <FadeIn index={4} style={styles.pad}>
+            <SectionHeader title={`${monthName} so far`} actionLabel="Share" onAction={() => setRecapOpen(true)} />
+            <Card>
+              <View style={styles.monthTop}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.monthLabel}>Your share</Text>
+                  <CountUp value={insight.myShare} format={(n) => formatINR(n)} style={styles.monthAmount} />
+                  <Text style={styles.monthSub}>
+                    across {insight.count} {insight.count === 1 ? "expense" : "expenses"}
                   </Text>
                 </View>
-              ) : null}
-            </View>
-            <View style={{ gap: 12, marginTop: spacing.md }}>
-              {insight.byCategory.slice(0, 4).map((c, i) => {
-                const meta = categoryMeta(c.category);
-                return (
-                  <View key={c.category} style={styles.catRow}>
-                    <CategoryIcon category={c.category} size={32} />
-                    <View style={{ flex: 1, gap: 6 }}>
-                      <View style={styles.catLine}>
-                        <Text style={styles.catName}>{meta.label}</Text>
-                        <Text style={styles.catAmount}>{formatINR(c.amount)}</Text>
+                {vsLastMonth !== null ? (
+                  <View style={[styles.trendPill, { backgroundColor: vsLastMonth > 0 ? colors.negativeSoft : colors.positiveSoft }]}>
+                    {vsLastMonth > 0 ? (
+                      <TrendingUp color={colors.negativeDark} size={14} strokeWidth={2.6} />
+                    ) : (
+                      <TrendingDown color={colors.positiveDark} size={14} strokeWidth={2.6} />
+                    )}
+                    <Text style={[styles.trendText, { color: vsLastMonth > 0 ? colors.negativeDark : colors.positiveDark }]}>
+                      {Math.abs(Math.round(vsLastMonth * 100))}% vs last month
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+              <View style={{ gap: 12, marginTop: spacing.md }}>
+                {insight.byCategory.slice(0, 4).map((c, i) => {
+                  const meta = categoryMeta(c.category);
+                  return (
+                    <View key={c.category} style={styles.catRow}>
+                      <CategoryIcon category={c.category} size={32} />
+                      <View style={{ flex: 1, gap: 6 }}>
+                        <View style={styles.catLine}>
+                          <Text style={styles.catName}>{meta.label}</Text>
+                          <Text style={styles.catAmount}>{formatINR(c.amount)}</Text>
+                        </View>
+                        <GrowBar fraction={topCategory ? c.amount / topCategory : 0} color={meta.color} delay={150 + i * 90} />
                       </View>
-                      <GrowBar fraction={topCategory ? c.amount / topCategory : 0} color={meta.color} delay={150 + i * 90} />
                     </View>
-                  </View>
-                );
-              })}
-            </View>
-          </Card>
-        </FadeIn>
-      ) : null}
+                  );
+                })}
+              </View>
+            </Card>
+          </FadeIn>
+        ) : null}
 
-      {/* Groups */}
-      <View style={styles.pad}>
-        <SectionHeader title="Your groups" actionLabel="See all" onAction={() => router.push("/(tabs)/groups")} />
-      </View>
-      {groupsQuery.isLoading ? (
-        <View style={[styles.pad, { flexDirection: "row", gap: spacing.md }]}>
-          <Skeleton width={200} height={128} radius={20} />
-          <Skeleton width={200} height={128} radius={20} />
-        </View>
-      ) : groupsQuery.data?.length === 0 ? (
+        {/* Groups */}
         <View style={styles.pad}>
-          <Card>
-            <EmptyState
-              icon={Users}
-              title="Start your first group"
-              body="Flatmates, a trip, family — split everything in one place."
-              actionLabel="Create group"
-              onAction={() => router.push("/(tabs)/groups")}
-            />
-          </Card>
+          <SectionHeader title="Your groups" actionLabel="See all" onAction={() => router.push("/(tabs)/groups")} />
         </View>
-      ) : (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: spacing.lg, gap: spacing.md }}>
-          {groupsQuery.data?.map((group, i) => {
-            const gb = balancesQuery.data?.find((b) => b.group.id === group.id);
-            const mine = gb?.balances?.find((b) => b.userId === user?.id)?.netBalance ?? 0;
-            const names = gb?.balances?.map((b) => b.displayName) ?? [];
-            const tone = mine > 0.009 ? colors.positiveDark : mine < -0.009 ? colors.negativeDark : colors.textSecondary;
-            return (
-              <FadeIn key={group.id} index={i} step={70}>
-                <PressableScale style={styles.groupCard} onPress={() => router.push(`/(tabs)/groups/${group.id}`)}>
-                  <View style={[styles.groupAccent, { backgroundColor: tone }]} />
-                  <Text style={styles.groupName} numberOfLines={1}>
-                    {group.name}
-                  </Text>
-                  <Text style={[styles.groupBalance, { color: tone }]}>
-                    {mine > 0.009 ? `You're owed ${formatINR(mine)}` : mine < -0.009 ? `You owe ${formatINR(-mine)}` : "Settled up"}
-                  </Text>
-                  <View style={styles.groupFooter}>
-                    {names.length ? <AvatarStack names={names} size={26} /> : <View />}
-                    <PressableScale
-                      hitSlop={8}
-                      hapticStyle="press"
-                      style={styles.groupAdd}
-                      onPress={() =>
-                        router.push({ pathname: "/(tabs)/add-expense", params: { mode: "voice", groupId: group.id, autostart: String(Date.now()) } })
-                      }
-                      accessibilityLabel={`Add expense to ${group.name}`}
-                    >
-                      <Mic color={colors.primary} size={14} strokeWidth={2.6} />
-                      <Text style={styles.groupAddText}>Add</Text>
-                    </PressableScale>
-                  </View>
-                </PressableScale>
-              </FadeIn>
-            );
-          })}
-        </ScrollView>
-      )}
-
-      {/* Recent activity */}
-      <View style={styles.pad}>
-        <SectionHeader title="Recent activity" />
-        <Card padded={false} style={{ paddingHorizontal: spacing.md }}>
-          {allExpensesQuery.isLoading || groupsQuery.isLoading ? (
-            <View style={{ paddingVertical: spacing.md, gap: spacing.md }}>
-              <Skeleton height={42} />
-              <Skeleton height={42} />
-              <Skeleton height={42} />
-            </View>
-          ) : !recent.length ? (
-            <EmptyState icon={Sparkles} title="No expenses yet" body="Tap the mic and say what you spent — that's it." />
-          ) : (
-            recent.map((e: any, i: number) => {
-              const share = e.participants?.find((p: any) => String(p.userId) === user?.id)?.shareAmount;
-              const iPaid = e.payers?.some((p: any) => String(p.userId) === user?.id);
+        {groupsQuery.isLoading ? (
+          <View style={[styles.pad, { flexDirection: "row", gap: spacing.md }]}>
+            <Skeleton width={200} height={128} radius={20} />
+            <Skeleton width={200} height={128} radius={20} />
+          </View>
+        ) : groupsQuery.data?.length === 0 ? (
+          <View style={styles.pad}>
+            <Card>
+              <EmptyState
+                icon={Users}
+                title="Start your first group"
+                body="Flatmates, a trip, family — split everything in one place."
+                actionLabel="Create group"
+                onAction={() => router.push("/(tabs)/groups")}
+              />
+            </Card>
+          </View>
+        ) : (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: spacing.lg, gap: spacing.md }}>
+            {groupsQuery.data?.map((group, i) => {
+              const gb = balancesQuery.data?.find((b) => b.group.id === group.id);
+              const mine = gb?.balances?.find((b) => b.userId === user?.id)?.netBalance ?? 0;
+              const names = gb?.balances?.map((b) => b.displayName) ?? [];
+              const tone = mine > 0.009 ? colors.positiveDark : mine < -0.009 ? colors.negativeDark : colors.textSecondary;
               return (
-                <FadeIn key={e.id} index={i}>
-                  <Pressable
-                    onPress={() => router.push(`/(tabs)/groups/${e.groupId}`)}
-                    style={({ pressed }) => [styles.expenseRow, i < recent.length - 1 && styles.expenseDivider, pressed && { opacity: 0.6 }]}
-                  >
-                    <CategoryIcon category={e.category} size={42} />
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.expenseTitle} numberOfLines={1}>
-                        {e.title}
-                      </Text>
-                      <Text style={styles.expenseMeta} numberOfLines={1}>
-                        {e.groupName} · {formatShortDate(e.expenseDate)}
-                        {e.source === "VOICE" ? " · 🎙️" : e.source === "RECEIPT_OCR" ? " · 🧾" : e.source === "RECURRING" ? " · 🔁" : ""}
-                      </Text>
+                <FadeIn key={group.id} index={i} step={70}>
+                  <PressableScale style={styles.groupCard} onPress={() => router.push(`/(tabs)/groups/${group.id}`)}>
+                    <View style={[styles.groupAccent, { backgroundColor: tone }]} />
+                    <Text style={styles.groupName} numberOfLines={1}>
+                      {group.name}
+                    </Text>
+                    <Text style={[styles.groupBalance, { color: tone }]}>
+                      {mine > 0.009 ? `You're owed ${formatINR(mine)}` : mine < -0.009 ? `You owe ${formatINR(-mine)}` : "Settled up"}
+                    </Text>
+                    <View style={styles.groupFooter}>
+                      {names.length ? <AvatarStack names={names} size={26} /> : <View />}
+                      <PressableScale
+                        hitSlop={8}
+                        hapticStyle="press"
+                        style={styles.groupAdd}
+                        onPress={() =>
+                          router.push({ pathname: "/(tabs)/add-expense", params: { mode: "voice", groupId: group.id, autostart: String(Date.now()) } })
+                        }
+                        accessibilityLabel={`Add expense to ${group.name}`}
+                      >
+                        <Mic color={colors.primary} size={14} strokeWidth={2.6} />
+                        <Text style={styles.groupAddText}>Add</Text>
+                      </PressableScale>
                     </View>
-                    <View style={{ alignItems: "flex-end" }}>
-                      <Text style={styles.expenseAmount}>{formatINR(e.amount)}</Text>
-                      {share != null ? (
-                        <Text style={[styles.expenseShare, { color: iPaid ? colors.positiveDark : colors.textSecondary }]}>
-                          {iPaid ? "you paid" : `your share ${formatINR(share)}`}
-                        </Text>
-                      ) : null}
-                    </View>
-                  </Pressable>
+                  </PressableScale>
                 </FadeIn>
               );
-            })
-          )}
-        </Card>
-      </View>
-    </ScrollView>
+            })}
+          </ScrollView>
+        )}
+
+        {/* Recent activity */}
+        <View style={styles.pad}>
+          <SectionHeader title="Recent activity" />
+          <Card padded={false} style={{ paddingHorizontal: spacing.md }}>
+            {allExpensesQuery.isLoading || groupsQuery.isLoading ? (
+              <View style={{ paddingVertical: spacing.md, gap: spacing.md }}>
+                <Skeleton height={42} />
+                <Skeleton height={42} />
+                <Skeleton height={42} />
+              </View>
+            ) : !recent.length ? (
+              <EmptyState icon={Sparkles} title="No expenses yet" body="Tap the mic and say what you spent — that's it." />
+            ) : (
+              recent.map((e: any, i: number) => {
+                const share = e.participants?.find((p: any) => String(p.userId) === user?.id)?.shareAmount;
+                const iPaid = e.payers?.some((p: any) => String(p.userId) === user?.id);
+                return (
+                  <FadeIn key={e.id} index={i}>
+                    <Pressable
+                      onPress={() => router.push(`/(tabs)/groups/${e.groupId}`)}
+                      style={({ pressed }) => [styles.expenseRow, i < recent.length - 1 && styles.expenseDivider, pressed && { opacity: 0.6 }]}
+                    >
+                      <CategoryIcon category={e.category} size={42} />
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.expenseTitle} numberOfLines={1}>
+                          {e.title}
+                        </Text>
+                        <Text style={styles.expenseMeta} numberOfLines={1}>
+                          {e.groupName} · {formatShortDate(e.expenseDate)}
+                          {e.source === "VOICE" ? " · Voice" : e.source === "RECEIPT_OCR" ? " · Scanned" : e.source === "RECURRING" ? " · Recurring" : ""}
+                        </Text>
+                      </View>
+                      <View style={{ alignItems: "flex-end" }}>
+                        <Text style={styles.expenseAmount}>{formatINR(e.amount)}</Text>
+                        {share != null ? (
+                          <Text style={[styles.expenseShare, { color: iPaid ? colors.positiveDark : colors.textSecondary }]}>
+                            {iPaid ? "you paid" : `your share ${formatINR(share)}`}
+                          </Text>
+                        ) : null}
+                      </View>
+                    </Pressable>
+                  </FadeIn>
+                );
+              })
+            )}
+          </Card>
+        </View>
+      </ScrollView>
+      <BuddyLauncher tucked={buddyTucked} />
+
+      {/* Shareable month recap */}
+      <Sheet visible={recapOpen} onClose={() => setRecapOpen(false)} title="Your month, as a card" subtitle="Share it on WhatsApp, Instagram or anywhere.">
+        <RecapCard ref={recapRef} insight={insight} monthName={monthName} firstName={firstName(user?.displayName)} seed={buddySeed} />
+        <Button
+          label="Share card"
+          icon={Share2}
+          loading={sharingRecap}
+          style={{ marginTop: spacing.lg }}
+          onPress={async () => {
+            setSharingRecap(true);
+            try {
+              await shareRecap(recapRef.current);
+            } catch (err: any) {
+              toast.error("Couldn't share the card", String(err?.message ?? err));
+            } finally {
+              setSharingRecap(false);
+            }
+          }}
+        />
+      </Sheet>
+    </View>
   );
 }
 
@@ -379,22 +428,22 @@ const styles = themed(() => ({
   greeting: { fontFamily: fonts.medium, fontSize: 13, color: colors.textSecondary },
   name: { fontFamily: fonts.extrabold, fontSize: 22, color: colors.textPrimary, letterSpacing: -0.5 },
 
-  balanceLabel: { fontFamily: fonts.bold, fontSize: 11, color: "#C7D2FE", letterSpacing: 1.2 },
+  balanceLabel: { fontFamily: fonts.bold, fontSize: 11, color: onGradient.faint, letterSpacing: 1.2 },
   balanceAmount: { fontFamily: fonts.extrabold, fontSize: 40, color: colors.onDark, marginTop: 8, letterSpacing: -1.2 },
-  balanceCaption: { fontFamily: fonts.medium, fontSize: 13, color: "#E0E7FF", marginTop: 2 },
+  balanceCaption: { fontFamily: fonts.medium, fontSize: 13, color: onGradient.soft, marginTop: 2 },
   balanceSplit: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.md },
   balancePill: {
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    backgroundColor: "rgba(255,255,255,0.12)",
+    backgroundColor: onGradient.glassSubtle,
     borderRadius: radius.md,
     paddingVertical: 12,
     paddingHorizontal: 14,
   },
   pillDot: { width: 8, height: 8, borderRadius: 4 },
-  splitLabel: { fontFamily: fonts.bold, fontSize: 10, color: "#C7D2FE", letterSpacing: 0.8 },
+  splitLabel: { fontFamily: fonts.bold, fontSize: 10, color: onGradient.faint, letterSpacing: 0.8 },
   splitValue: { fontFamily: fonts.bold, fontSize: 17, marginTop: 2, color: colors.onDark },
 
   speakCard: {

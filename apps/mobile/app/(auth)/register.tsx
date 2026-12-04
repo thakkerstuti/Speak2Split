@@ -7,7 +7,7 @@ import { z } from "zod";
 import { authApi } from "../../lib/api";
 import { useAuthStore } from "../../store/auth-store";
 import { LinearGradient } from "expo-linear-gradient";
-import { colors, spacing, radius, typography, fonts, themed } from "../../lib/theme";
+import { colors, spacing, radius, typography, fonts, themed, gradients, onGradient } from "../../lib/theme";
 import { FadeIn } from "../../components/motion";
 import { Field } from "../../components/Field";
 import { Button } from "../../components/ui";
@@ -77,7 +77,7 @@ export default function RegisterScreen() {
 
   return (
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <LinearGradient colors={["#2563EB", "#1E1B4B"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.backdrop} />
+      <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.backdrop} />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <FadeIn index={0} style={styles.header}>
           <Image source={require("../../assets/icon.png")} style={styles.logo} accessibilityLabel="Speak2Split logo" />
@@ -188,9 +188,9 @@ const styles = themed(() => ({
   backdrop: { position: "absolute", top: 0, left: 0, right: 0, height: 300, borderBottomLeftRadius: 36, borderBottomRightRadius: 36 },
   content: { flexGrow: 1, paddingHorizontal: spacing.lg, paddingTop: 64, paddingBottom: spacing.xl, justifyContent: "center" },
   header: { marginBottom: spacing.lg, alignItems: "center" },
-  logo: { width: 60, height: 60, borderRadius: 18, marginBottom: spacing.sm, borderWidth: 2, borderColor: "rgba(255,255,255,0.35)" },
+  logo: { width: 60, height: 60, borderRadius: 18, marginBottom: spacing.sm, borderWidth: 2, borderColor: onGradient.border },
   title: { ...typography.title, fontSize: 22, color: colors.onDark },
-  subtitle: { ...typography.bodyRegular, color: "#E0E7FF", marginTop: 2 },
+  subtitle: { ...typography.bodyRegular, color: onGradient.soft, marginTop: 2 },
   formCard: {
     backgroundColor: colors.card,
     borderRadius: 24,

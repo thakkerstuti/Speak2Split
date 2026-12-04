@@ -1,8 +1,7 @@
 /**
- * Speak2Split Design System Tokens — Premium Fintech Visual Language:
- * Clean off-white background (#F8FAFD), crisp white elevated cards with subtle borders & soft shadows,
- * deep indigo/blue primary branding (#2563EB / #1E1B4B), vibrant emerald green (#10B981) for positive balances,
- * refined coral (#EF4444) for negative balances, and Plus Jakarta Sans geometric typography.
+ * Design tokens for Speak2Split: colours (light and dark), gradients, palettes,
+ * spacing, radii, shadows and type. Screens use these instead of raw values.
+ * Green means someone owes you, red means you owe; Plus Jakarta Sans throughout.
  */
 import { Appearance, StyleSheet } from "react-native";
 import { useSyncExternalStore } from "react";
@@ -221,6 +220,98 @@ export function themed<T extends StyleSheet.NamedStyles<T> | StyleSheet.NamedSty
     },
   });
 }
+
+/** Brand gradients — the same in light and dark mode. */
+export const gradients: Record<"brand" | "recap" | "positive" | "negative" | "speak", [string, string]> = {
+  brand: ["#2563EB", "#1E1B4B"],
+  recap: ["#7C3AED", "#1E1B4B"],
+  positive: ["#10B981", "#047857"],
+  negative: ["#F87171", "#B91C1C"],
+  speak: ["#3B82F6", "#1E40AF"],
+};
+
+/** Text and glass surfaces drawn on top of a brand gradient. */
+export const onGradient = {
+  text: "#FFFFFF",
+  muted: "rgba(255,255,255,0.82)",
+  soft: "#E0E7FF",
+  faint: "#C7D2FE",
+  fainter: "#A5B4FC",
+  violetSoft: "#EDE9FE",
+  violetFaint: "#DDD6FE",
+  glass: "rgba(255,255,255,0.16)",
+  glassStrong: "rgba(255,255,255,0.2)",
+  glassSubtle: "rgba(255,255,255,0.12)",
+  glassFaint: "rgba(255,255,255,0.1)",
+  border: "rgba(255,255,255,0.32)",
+  divider: "rgba(255,255,255,0.15)",
+  track: "rgba(255,255,255,0.18)",
+  owe: "#FCA5A5",
+  owed: "#6EE7B7",
+};
+
+/** Fixed brand/partner colours. */
+export const brand = {
+  primary: "#2563EB",
+  recap: "#7C3AED",
+  roast: "#F97316",
+  whatsapp: "#25D366",
+  ink: "#0F172A",
+};
+
+/** Dimmed backdrops behind sheets and modals. */
+export const scrims = {
+  sheet: "rgba(15, 23, 42, 0.45)",
+  modal: "rgba(15, 23, 42, 0.55)",
+};
+
+export const confettiColors = ["#2563EB", "#10B981", "#F59E0B", "#8B5CF6", "#EF4444", "#3B82F6"];
+
+/** Expense category colours: icon colour + a soft background that adapts to the theme. */
+export const categoryColors: Record<string, { color: string; readonly bg: string }> = {
+  food: { color: "#EA580C", get bg() { return tint("#FFEDD5", "#EA580C2E"); } },
+  groceries: { color: "#16A34A", get bg() { return tint("#DCFCE7", "#16A34A2E"); } },
+  rent: { color: "#7C3AED", get bg() { return tint("#EDE9FE", "#7C3AED38"); } },
+  electricity: { color: "#CA8A04", get bg() { return tint("#FEF9C3", "#CA8A042E"); } },
+  taxi: { color: "#0284C7", get bg() { return tint("#E0F2FE", "#0284C72E"); } },
+  shopping: { color: "#DB2777", get bg() { return tint("#FCE7F3", "#DB27772E"); } },
+  entertainment: { color: "#9333EA", get bg() { return tint("#F3E8FF", "#9333EA33"); } },
+};
+
+/** Group type tile tints. */
+export const groupTypeTints: Record<string, { readonly bg: string; readonly fg: string }> = {
+  FLAT: { get bg() { return tint("#E0E7FF", "#1E2A5E"); }, get fg() { return tint("#4338CA", "#A5B4FC"); } },
+  TRIP: { get bg() { return tint("#E0F2FE", "#0C2A44"); }, get fg() { return tint("#0369A1", "#7DD3FC"); } },
+  FRIENDS: { get bg() { return tint("#DCFCE7", "#0B2E24"); }, get fg() { return tint("#15803D", "#86EFAC"); } },
+  FAMILY: { get bg() { return tint("#FCE7F3", "#3B1A33"); }, get fg() { return tint("#BE185D", "#F9A8D4"); } },
+  EVENT: { get bg() { return tint("#FEF3C7", "#3A2A0B"); }, get fg() { return tint("#B45309", "#FCD34D"); } },
+  CUSTOM: { get bg() { return tint("#F1F5F9", "#1C2942"); }, get fg() { return tint("#475569", "#CBD5E1"); } },
+};
+
+/** Initial-avatar colour pairs. */
+export const avatarPalette: { readonly bg: string; readonly fg: string }[] = [
+  { get bg() { return tint("#DBEAFE", "#1E3A8A"); }, get fg() { return tint("#1D4ED8", "#BFDBFE"); } },
+  { get bg() { return tint("#DCFCE7", "#064E3B"); }, get fg() { return tint("#15803D", "#A7F3D0"); } },
+  { get bg() { return tint("#FCE7F3", "#500724"); }, get fg() { return tint("#BE185D", "#FBCFE8"); } },
+  { get bg() { return tint("#FEF3C7", "#451A03"); }, get fg() { return tint("#B45309", "#FDE68A"); } },
+  { get bg() { return tint("#EDE9FE", "#2E1065"); }, get fg() { return tint("#6D28D9", "#DDD6FE"); } },
+  { get bg() { return tint("#E0F2FE", "#082F49"); }, get fg() { return tint("#0369A1", "#BAE6FD"); } },
+  { get bg() { return tint("#FFE4E6", "#4C0519"); }, get fg() { return tint("#BE123C", "#FECDD3"); } },
+];
+
+/** Buddy (the character) — illustration palette. */
+export const buddyPalette = {
+  bodies: ["#6366F1", "#10B981", "#F59E0B", "#EC4899", "#06B6D4", "#8B5CF6", "#F97316", "#3B82F6", "#14B8A6", "#EF4444"],
+  ink: "#0F172A",
+  white: "#FFFFFF",
+  cheek: "#FB7185",
+  tongue: "#F87171",
+  capBadge: "#F59E0B",
+  bow: "#F472B6",
+  bowKnot: "#DB2777",
+  antennaBall: "#FACC15",
+  shadow: "#0F172A",
+};
 
 export const shadows = {
   sm: {

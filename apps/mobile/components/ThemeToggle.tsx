@@ -1,6 +1,6 @@
 import { Pressable, StyleProp, ViewStyle } from "react-native";
 import { Moon, Sun } from "lucide-react-native";
-import { colors, setThemePreference, themed, useTheme } from "../lib/theme";
+import { colors, setThemePreference, themed, useTheme, onGradient } from "../lib/theme";
 import { haptic } from "../lib/haptics";
 
 /**
@@ -37,5 +37,5 @@ const styles = themed(() => ({
     alignItems: "center",
     justifyContent: "center",
   },
-  onBrand: { backgroundColor: "rgba(255,255,255,0.16)", borderColor: "rgba(255,255,255,0.3)" },
+  onBrand: { backgroundColor: onGradient.glass, borderColor: onGradient.border },
 }));

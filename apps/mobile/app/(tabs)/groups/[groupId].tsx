@@ -4,11 +4,11 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import * as FileSystem from "expo-file-system";
 import * as Sharing from "expo-sharing";
-import { MessageCircle, Mail, Trash2, Download, Mic, UserPlus, ShoppingCart, LayoutTemplate, FileText, ArrowRight, Receipt, CheckCircle2, Repeat } from "lucide-react-native";
+import { PartyPopper, ChevronRight, MessageCircle, Mail, Trash2, Download, Mic, UserPlus, ShoppingCart, LayoutTemplate, FileText, ArrowRight, Receipt, CheckCircle2, Repeat } from "lucide-react-native";
 import { groupsApi, settlementsApi, expensesApi, exportsApi, contactsApi, SuggestedSettlement } from "../../../lib/api";
 import { useAuthStore } from "../../../store/auth-store";
 import { useGroupRealtime } from "../../../lib/useGroupRealtime";
-import { colors, spacing, radius, fonts, shadows, themed } from "../../../lib/theme";
+import { colors, spacing, radius, fonts, shadows, themed, gradients, onGradient, brand } from "../../../lib/theme";
 import { formatINR, formatShortDate, firstName } from "../../../lib/format";
 import { Avatar, Button, Card, CategoryIcon, Chip, EmptyState, IconButton, ScreenHeader, SectionHeader, Sheet, Skeleton } from "../../../components/ui";
 import { CountUp, FadeIn, GradientCard, PressableScale } from "../../../components/motion";
@@ -18,7 +18,7 @@ import { useToast } from "../../../components/Toast";
 import { groupMessage, openWhatsApp } from "../../../lib/whatsapp";
 import { GroupMember } from "../../../lib/api";
 
-const WHATSAPP_GREEN = "#25D366";
+const WHATSAPP_GREEN = brand.whatsapp;
 
 const METHODS = [
   { id: "UPI", label: "UPI" },
@@ -199,13 +199,13 @@ export default function GroupDetailScreen() {
         {/* Balance */}
         <FadeIn index={0}>
           <GradientCard
-            colors={myBalance > 0.009 ? ["#10B981", "#047857"] : myBalance < -0.009 ? ["#F87171", "#B91C1C"] : ["#2563EB", "#1E1B4B"]}
+            colors={myBalance > 0.009 ? gradients.positive : myBalance < -0.009 ? gradients.negative : gradients.brand}
           >
             <Text style={styles.balanceLabel}>YOUR BALANCE IN THIS GROUP</Text>
             {balancesQuery.isLoading ? (
-              <Skeleton width={140} height={34} style={{ marginTop: 8, backgroundColor: "rgba(255,255,255,0.2)" }} />
+              <Skeleton width={140} height={34} style={{ marginTop: 8, backgroundColor: onGradient.glassStrong }} />
             ) : Math.abs(myBalance) < 0.01 ? (
-              <Text style={styles.balanceAmount}>All settled ✨</Text>
+              <Text style={styles.balanceAmount}>All settled</Text>
             ) : (
               <CountUp value={Math.abs(myBalance)} format={(n) => formatINR(n)} style={styles.balanceAmount} />
             )}
@@ -243,6 +243,25 @@ export default function GroupDetailScreen() {
             </PressableScale>
           ))}
         </View>
+
+        {/* Group recap ("Wrapped") */}
+        {(expensesQuery.data?.length ?? 0) >= 2 ? (
+          <PressableScale
+            style={styles.recapBanner}
+            onPress={() => router.push({ pathname: "/(tabs)/groups/recap", params: { groupId } })}
+            accessibilityRole="button"
+            accessibilityLabel="Open the group recap"
+          >
+            <View style={styles.recapIcon}>
+              <PartyPopper color={brand.recap} size={20} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.recapTitle}>{groupQuery.data?.name ?? "Group"} recap</Text>
+              <Text style={styles.recapSub}>Awards, totals and where the money went</Text>
+            </View>
+            <ChevronRight color={colors.textMuted} size={18} />
+          </PressableScale>
+        ) : null}
 
         {/* Settle up */}
         <SectionHeader title="Settle up" />
@@ -528,9 +547,9 @@ const styles = themed(() => ({
   container: { flex: 1, backgroundColor: colors.bg },
   body: { paddingHorizontal: spacing.lg, paddingBottom: 120 },
 
-  balanceLabel: { fontFamily: fonts.bold, fontSize: 11, color: "rgba(255,255,255,0.8)", letterSpacing: 1 },
+  balanceLabel: { fontFamily: fonts.bold, fontSize: 11, color: onGradient.muted, letterSpacing: 1 },
   balanceAmount: { fontFamily: fonts.extrabold, fontSize: 34, marginTop: 6, letterSpacing: -1, color: colors.onDark },
-  balanceCaption: { fontFamily: fonts.medium, fontSize: 13, color: "rgba(255,255,255,0.85)", marginTop: 2 },
+  balanceCaption: { fontFamily: fonts.medium, fontSize: 13, color: onGradient.muted, marginTop: 2 },
 
   actionsRow: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.md },
   toolsRow: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.md },
@@ -555,6 +574,21 @@ const styles = themed(() => ({
   settleAmount: { fontFamily: fonts.bold, fontSize: 15, color: colors.textPrimary, marginTop: 1 },
   divider: { borderBottomWidth: 1, borderBottomColor: colors.borderSubtle },
 
+  recapBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    marginTop: spacing.md,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
+    ...shadows.sm,
+  },
+  recapIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: colors.purpleSoft, alignItems: "center", justifyContent: "center" },
+  recapTitle: { fontFamily: fonts.bold, fontSize: 15, color: colors.textPrimary },
+  recapSub: { fontFamily: fonts.medium, fontSize: 12, color: colors.textSecondary, marginTop: 2 },
   memberTile: { width: 76, alignItems: "center" },
   guestTag: { fontFamily: fonts.semibold, fontSize: 10, color: colors.textMuted, marginTop: 2 },
   remindChip: {

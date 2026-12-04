@@ -18,6 +18,8 @@ import { templatesRouter } from "./templates/templates.router";
 import { documentsRouter } from "./documents/documents.router";
 import { voiceRouter } from "./voice/voice.router";
 import { receiptsRouter } from "./receipts/receipts.router";
+import { assistantRouter } from "./assistant/assistant.router";
+import { recapRouter } from "./recap/recap.router";
 
 /** Builds the Express app (no DB connection, no listen) so it can be tested directly. */
 export function createApp() {
@@ -42,6 +44,8 @@ export function createApp() {
   app.use("/documents", documentsRouter);
   app.use("/voice", voiceRouter);
   app.use("/receipts", receiptsRouter);
+  app.use("/assistant", assistantRouter);
+  app.use("/recap", recapRouter);
 
   app.use((_req, res) => res.status(404).json({ error: "Not found" }));
 

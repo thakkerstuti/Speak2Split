@@ -9,7 +9,7 @@ import { useAuthStore } from "../../store/auth-store";
 import { useGoogleAuth } from "../../lib/googleAuth";
 import { signInWithApple, isAppleAuthAvailable } from "../../lib/appleAuth";
 import { LinearGradient } from "expo-linear-gradient";
-import { colors, spacing, radius, typography, fonts, themed } from "../../lib/theme";
+import { colors, spacing, radius, typography, fonts, themed, gradients, onGradient, brand } from "../../lib/theme";
 import { FadeIn } from "../../components/motion";
 import { Field } from "../../components/Field";
 import { Button } from "../../components/ui";
@@ -118,7 +118,7 @@ export default function LoginScreen() {
 
   return (
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <LinearGradient colors={["#2563EB", "#1E1B4B"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.backdrop} />
+      <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.backdrop} />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <FadeIn index={0} style={styles.header}>
           <Image source={require("../../assets/icon.png")} style={styles.logo} accessibilityLabel="Speak2Split logo" />
@@ -239,16 +239,16 @@ const styles = themed(() => ({
   backdrop: { position: "absolute", top: 0, left: 0, right: 0, height: 330, borderBottomLeftRadius: 36, borderBottomRightRadius: 36 },
   content: { flexGrow: 1, paddingHorizontal: spacing.lg, paddingTop: 72, paddingBottom: spacing.xl, justifyContent: "center" },
   header: { marginBottom: spacing.lg, alignItems: "center" },
-  logo: { width: 72, height: 72, borderRadius: 22, marginBottom: spacing.sm, borderWidth: 2, borderColor: "rgba(255,255,255,0.35)" },
+  logo: { width: 72, height: 72, borderRadius: 22, marginBottom: spacing.sm, borderWidth: 2, borderColor: onGradient.border },
   wordmark: { ...typography.display, fontSize: 32, color: colors.onDark, letterSpacing: -0.8 },
-  tagline: { ...typography.bodyRegular, color: "#E0E7FF", marginTop: 4 },
+  tagline: { ...typography.bodyRegular, color: onGradient.soft, marginTop: 4 },
   formCard: {
     backgroundColor: colors.card,
     borderRadius: 24,
     padding: spacing.lg,
     borderWidth: 1,
     borderColor: colors.border,
-    shadowColor: "#0F172A",
+    shadowColor: brand.ink,
     shadowOpacity: 0.08,
     shadowRadius: 20,
     shadowOffset: { width: 0, height: 8 },

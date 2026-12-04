@@ -2,6 +2,7 @@ import { createServer } from "http";
 import { createApp } from "./app";
 import { connectMongo } from "./db/mongoose";
 import { startRecurringScheduler } from "./recurring/scheduler";
+import { startRecapScheduler } from "./recap/throwback";
 import { initRealtime } from "./realtime/socket";
 import { describeAiConfig } from "./services/ai";
 import { describeMailConfig } from "./notifications/mailer";
@@ -31,6 +32,7 @@ connectMongo()
     for (const line of describeAiConfig()) console.log(`[AI] ${line}`);
     console.log(describeMailConfig());
     startRecurringScheduler();
+    startRecapScheduler();
     httpServer.listen(port, () => {
       // eslint-disable-next-line no-console
       console.log(`Speak2Split API listening on :${port}`);

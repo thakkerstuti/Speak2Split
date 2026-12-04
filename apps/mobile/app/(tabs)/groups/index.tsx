@@ -2,23 +2,23 @@ import { useState } from "react";
 import { View, Text, StyleSheet, FlatList, TextInput, RefreshControl, Alert } from "react-native";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { Plus, Users, ChevronRight } from "lucide-react-native";
+import { Plus, Users, ChevronRight, Home, Plane, HeartHandshake, Ticket, LayoutGrid } from "lucide-react-native";
 import { groupsApi, settlementsApi } from "../../../lib/api";
 import { useAuthStore } from "../../../store/auth-store";
-import { colors, spacing, radius, fonts, tint, themed } from "../../../lib/theme";
+import { colors, spacing, radius, fonts, themed, groupTypeTints } from "../../../lib/theme";
 import { formatINR } from "../../../lib/format";
 import { AvatarStack, Button, Card, Chip, EmptyState, ScreenHeader, Sheet, Skeleton } from "../../../components/ui";
 import { FadeIn } from "../../../components/motion";
 import { haptic } from "../../../lib/haptics";
 
 const GROUP_TYPES = [
-  { id: "FLAT", label: "Flat", emoji: "🏠", get bg() { return tint("#E0E7FF", "#1E2A5E"); } },
-  { id: "TRIP", label: "Trip", emoji: "🏖️", get bg() { return tint("#E0F2FE", "#0C2A44"); } },
-  { id: "FRIENDS", label: "Friends", emoji: "🍻", get bg() { return tint("#DCFCE7", "#0B2E24"); } },
-  { id: "FAMILY", label: "Family", emoji: "👨‍👩‍👧", get bg() { return tint("#FCE7F3", "#3B1A33"); } },
-  { id: "EVENT", label: "Event", emoji: "🎉", get bg() { return tint("#FEF3C7", "#3A2A0B"); } },
-  { id: "CUSTOM", label: "Other", emoji: "👥", get bg() { return tint("#F1F5F9", "#1C2942"); } },
-] as const;
+  { id: "FLAT", label: "Flat", icon: Home },
+  { id: "TRIP", label: "Trip", icon: Plane },
+  { id: "FRIENDS", label: "Friends", icon: Users },
+  { id: "FAMILY", label: "Family", icon: HeartHandshake },
+  { id: "EVENT", label: "Event", icon: Ticket },
+  { id: "CUSTOM", label: "Other", icon: LayoutGrid },
+];
 
 const typeMeta = (type?: string) => GROUP_TYPES.find((t) => t.id === type?.toUpperCase()) ?? GROUP_TYPES[GROUP_TYPES.length - 1];
 
@@ -134,8 +134,8 @@ export default function GroupsListScreen() {
           return (
             <FadeIn index={index + 1}>
               <Card onPress={() => router.push(`/(tabs)/groups/${item.id}`)} style={styles.row}>
-                <View style={[styles.typeIcon, { backgroundColor: t.bg }]}>
-                  <Text style={{ fontSize: 22 }}>{t.emoji}</Text>
+                <View style={[styles.typeIcon, { backgroundColor: groupTypeTints[t.id].bg }]}>
+                  <t.icon color={groupTypeTints[t.id].fg} size={22} strokeWidth={2.1} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.name} numberOfLines={1}>
@@ -194,7 +194,7 @@ export default function GroupsListScreen() {
         />
         <View style={styles.typeRow}>
           {GROUP_TYPES.map((t) => (
-            <Chip key={t.id} label={`${t.emoji}  ${t.label}`} selected={type === t.id} onPress={() => setType(t.id)} />
+            <Chip key={t.id} label={t.label} icon={t.icon} selected={type === t.id} onPress={() => setType(t.id)} />
           ))}
         </View>
         <Text style={styles.hint}>Tip: say the group's name when you speak an expense and it'll go straight here.</Text>

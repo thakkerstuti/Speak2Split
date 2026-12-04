@@ -16,12 +16,12 @@ export const settlementsRouter = Router();
 settlementsRouter.use(requireAuth);
 validateObjectIdParams(settlementsRouter, "groupId", "settlementId");
 
-/** GET /settlements/group/:groupId/balances — live balances + minimized settlement plan */
-settlementsRouter.get("/group/:groupId/balances", async (req: AuthedRequest, res: Response) => {
-  const isMember = await assertMembership(req.params.groupId, req.userId!);
-  if (!isMember) return res.status(403).json({ error: "Not a member of this group" });
-
-  const groupObjectId = new mongoose.Types.ObjectId(req.params.groupId);
+/**
+ * Live balances + minimized settlement plan for one group. Shared by the
+ * balances route and Buddy (the assistant), so both always agree.
+ */
+export async function computeGroupBalances(groupId: string) {
+  const groupObjectId = new mongoose.Types.ObjectId(groupId);
 
   // Aggregate total paid per user by unwinding the embedded payers array
   // across every active expense in this group.
@@ -36,11 +36,11 @@ settlementsRouter.get("/group/:groupId/balances", async (req: AuthedRequest, res
     { $group: { _id: "$participants.userId", totalOwed: { $sum: "$participants.shareAmount" } } },
   ]);
 
-  const completedSettlements = await SettlementModel.find({ groupId: req.params.groupId, status: "COMPLETED" }).lean();
+  const completedSettlements = await SettlementModel.find({ groupId, status: "COMPLETED" }).lean();
 
-  const members = await GroupMemberModel.find({ groupId: req.params.groupId, status: "ACTIVE" }).lean();
+  const members = await GroupMemberModel.find({ groupId, status: "ACTIVE" }).lean();
   const users = await UserModel.find({ _id: { $in: members.map((m) => m.userId) } }).lean();
-  const nameById = new Map(users.map((u) => [String(u._id), u.displayName]));
+  const nameById = new Map<string, string>(users.map((u) => [String(u._id), u.displayName]));
 
   const paidMap = new Map(paidAgg.map((r) => [String(r._id), r.totalPaid as number]));
   const owedMap = new Map(owedAgg.map((r) => [String(r._id), r.totalOwed as number]));
@@ -60,6 +60,15 @@ settlementsRouter.get("/group/:groupId/balances", async (req: AuthedRequest, res
   });
 
   const { balances, settlements } = computeSettlementPlan(lines);
+  return { balances, settlements, nameById, memberCount: members.length };
+}
+
+/** GET /settlements/group/:groupId/balances — live balances + minimized settlement plan */
+settlementsRouter.get("/group/:groupId/balances", async (req: AuthedRequest, res: Response) => {
+  const isMember = await assertMembership(req.params.groupId, req.userId!);
+  if (!isMember) return res.status(403).json({ error: "Not a member of this group" });
+
+  const { balances, settlements, nameById } = await computeGroupBalances(req.params.groupId);
 
   return res.json({
     balances: balances.map((b) => ({ ...b, displayName: nameById.get(b.userId) })),

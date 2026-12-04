@@ -10,6 +10,8 @@ export interface GroupDoc extends Document {
   createdById: Types.ObjectId;
   inviteCode: string;
   archivedAt?: Date;
+  /** When the one-time "Remember this trip?" recap nudge was sent. */
+  recapNotifiedAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -21,6 +23,7 @@ const GroupSchema = new Schema<GroupDoc>({
   createdById: { type: Schema.Types.ObjectId, ref: "User", required: true },
   inviteCode: { type: String, unique: true, default: () => crypto.randomBytes(6).toString("hex") },
   archivedAt: { type: Date },
+  recapNotifiedAt: { type: Date },
 });
 
 applyStandardJson(GroupSchema);

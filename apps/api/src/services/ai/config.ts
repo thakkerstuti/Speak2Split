@@ -28,10 +28,10 @@ export const PROVIDERS: ProviderName[] = [
 /** Which provider can serve which function. Anything else is rejected. */
 export const CAPABILITIES: Record<ProviderName, AiFunction[]> = {
   assemblyai: ["transcribe"],
-  groq: ["transcribe", "parseExpense"],
-  gemini: ["transcribe", "parseExpense", "parseReceipt"],
-  openai: ["transcribe", "parseExpense", "parseReceipt"],
-  deepseek: ["parseExpense"],
+  groq: ["transcribe", "parseExpense", "assistant"],
+  gemini: ["transcribe", "parseExpense", "parseReceipt", "assistant"],
+  openai: ["transcribe", "parseExpense", "parseReceipt", "assistant"],
+  deepseek: ["parseExpense", "assistant"],
   google_vision: ["parseReceipt"],
   google_speech: ["transcribe"],
 };
@@ -41,12 +41,15 @@ export const DEFAULT_CHAINS: Record<AiFunction, ProviderName[]> = {
   transcribe: ["assemblyai", "groq", "gemini"],
   parseExpense: ["gemini", "groq", "openai", "deepseek"],
   parseReceipt: ["google_vision", "gemini", "openai"],
+  // Groq first: its terms say API data isn't used for training. Users' balances are sent here.
+  assistant: ["groq", "gemini"],
 };
 
 const FUNCTION_ENV: Record<AiFunction, { provider: string; fallback: string; timeout: string; timeoutDefault: number }> = {
   transcribe: { provider: "AI_TRANSCRIBE_PROVIDER", fallback: "AI_TRANSCRIBE_FALLBACK", timeout: "AI_TRANSCRIBE_TIMEOUT_MS", timeoutDefault: 30000 },
   parseExpense: { provider: "AI_PARSE_PROVIDER", fallback: "AI_PARSE_FALLBACK", timeout: "AI_PARSE_TIMEOUT_MS", timeoutDefault: 15000 },
   parseReceipt: { provider: "AI_RECEIPT_PROVIDER", fallback: "AI_RECEIPT_FALLBACK", timeout: "AI_RECEIPT_TIMEOUT_MS", timeoutDefault: 30000 },
+  assistant: { provider: "AI_ASSISTANT_PROVIDER", fallback: "AI_ASSISTANT_FALLBACK", timeout: "AI_ASSISTANT_TIMEOUT_MS", timeoutDefault: 15000 },
 };
 
 /** Legacy provider spellings accepted in env values. */

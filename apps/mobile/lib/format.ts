@@ -13,7 +13,7 @@ import {
   Hotel,
   Coffee,
 } from "lucide-react-native";
-import { colors, tint } from "./theme";
+import { colors, categoryColors, avatarPalette } from "./theme";
 
 /** ₹1,234 / ₹1,234.50 — Indian digit grouping, decimals only when needed. */
 export function formatINR(value: number | string | null | undefined, opts: { sign?: boolean } = {}): string {
@@ -50,13 +50,13 @@ export interface CategoryMeta {
 }
 
 export const CATEGORIES: CategoryMeta[] = [
-  { id: "food", label: "Food", icon: Utensils, color: "#EA580C", get bg() { return tint("#FFEDD5", "#EA580C2E"); } },
-  { id: "groceries", label: "Groceries", icon: ShoppingCart, color: "#16A34A", get bg() { return tint("#DCFCE7", "#16A34A2E"); } },
-  { id: "rent", label: "Rent", icon: Home, color: "#7C3AED", get bg() { return tint("#EDE9FE", "#7C3AED38"); } },
-  { id: "electricity", label: "Bills", icon: Zap, color: "#CA8A04", get bg() { return tint("#FEF9C3", "#CA8A042E"); } },
-  { id: "taxi", label: "Travel", icon: Car, color: "#0284C7", get bg() { return tint("#E0F2FE", "#0284C72E"); } },
-  { id: "shopping", label: "Shopping", icon: ShoppingBag, color: "#DB2777", get bg() { return tint("#FCE7F3", "#DB27772E"); } },
-  { id: "entertainment", label: "Fun", icon: Film, color: "#9333EA", get bg() { return tint("#F3E8FF", "#9333EA33"); } },
+  { id: "food", label: "Food", icon: Utensils, color: categoryColors.food.color, get bg() { return categoryColors.food.bg; } },
+  { id: "groceries", label: "Groceries", icon: ShoppingCart, color: categoryColors.groceries.color, get bg() { return categoryColors.groceries.bg; } },
+  { id: "rent", label: "Rent", icon: Home, color: categoryColors.rent.color, get bg() { return categoryColors.rent.bg; } },
+  { id: "electricity", label: "Bills", icon: Zap, color: categoryColors.electricity.color, get bg() { return categoryColors.electricity.bg; } },
+  { id: "taxi", label: "Travel", icon: Car, color: categoryColors.taxi.color, get bg() { return categoryColors.taxi.bg; } },
+  { id: "shopping", label: "Shopping", icon: ShoppingBag, color: categoryColors.shopping.color, get bg() { return categoryColors.shopping.bg; } },
+  { id: "entertainment", label: "Fun", icon: Film, color: categoryColors.entertainment.color, get bg() { return categoryColors.entertainment.bg; } },
   { id: "general", label: "Other", icon: Receipt, get color() { return colors.primary; }, get bg() { return colors.primaryLight; } },
 ];
 
@@ -94,15 +94,7 @@ export function categoryMeta(raw?: string | null): CategoryMeta {
   return specific ? { ...base, icon: specific } : base;
 }
 
-const AVATAR_PALETTE = [
-  { get bg() { return tint("#DBEAFE", "#1E3A8A"); }, get fg() { return tint("#1D4ED8", "#BFDBFE"); } },
-  { get bg() { return tint("#DCFCE7", "#064E3B"); }, get fg() { return tint("#15803D", "#A7F3D0"); } },
-  { get bg() { return tint("#FCE7F3", "#500724"); }, get fg() { return tint("#BE185D", "#FBCFE8"); } },
-  { get bg() { return tint("#FEF3C7", "#451A03"); }, get fg() { return tint("#B45309", "#FDE68A"); } },
-  { get bg() { return tint("#EDE9FE", "#2E1065"); }, get fg() { return tint("#6D28D9", "#DDD6FE"); } },
-  { get bg() { return tint("#E0F2FE", "#082F49"); }, get fg() { return tint("#0369A1", "#BAE6FD"); } },
-  { get bg() { return tint("#FFE4E6", "#4C0519"); }, get fg() { return tint("#BE123C", "#FECDD3"); } },
-];
+const AVATAR_PALETTE = avatarPalette;
 
 export function avatarColors(seed: string | undefined | null) {
   const s = seed ?? "?";

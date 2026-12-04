@@ -173,6 +173,7 @@ All AI features go through one server-side layer, `apps/api/src/services/ai/`. R
 | `transcribe(audio)` | `POST /voice/transcribe` | **AssemblyAI** Universal-2 → Groq Whisper → Gemini | `AI_TRANSCRIBE_PROVIDER`, `AI_TRANSCRIBE_FALLBACK` |
 | `parseExpense(text, context)` | `POST /expenses/parse` | **Gemini** → Groq → OpenAI → DeepSeek → offline heuristic | `AI_PARSE_PROVIDER`, `AI_PARSE_FALLBACK` |
 | `parseReceipt(image)` | `POST /receipts/scan` | **Google Vision** → Gemini → OpenAI | `AI_RECEIPT_PROVIDER`, `AI_RECEIPT_FALLBACK` |
+| `assistantReply(msg, context)` | `POST /assistant/chat` (Buddy) | **Groq** → Gemini → offline answer from your data | `AI_ASSISTANT_PROVIDER`, `AI_ASSISTANT_FALLBACK` |
 
 - **Fallbacks:** comma-separated, tried in order when a provider errors or times out. Providers without an API key are skipped.
 - **Validation:** every structured result is validated with Zod. If a reply fails validation, the same provider is asked once more (told what was wrong); if it fails again, the API returns `status: "needs_confirmation"` with only the fields that passed. The offline heuristic is a last resort and is **always** `needs_confirmation`. The app shows a "Please check these details" banner, and nothing is saved until the user confirms.

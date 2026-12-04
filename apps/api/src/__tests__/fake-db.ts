@@ -203,7 +203,8 @@ export class FakeModel {
           const key = getPath(r, String(_id).slice(1));
           const g = groups.get(String(key)) ?? { _id: key };
           for (const [name, spec] of Object.entries<any>(acc)) {
-            if (spec.$sum !== undefined) g[name] = (g[name] ?? 0) + Number(getPath(r, String(spec.$sum).slice(1)) ?? 0);
+            if (spec.$sum !== undefined)
+              g[name] = (g[name] ?? 0) + (typeof spec.$sum === "number" ? spec.$sum : Number(getPath(r, String(spec.$sum).slice(1)) ?? 0));
             if (spec.$max !== undefined) {
               const v = getPath(r, String(spec.$max).slice(1));
               g[name] = g[name] === undefined || v > g[name] ? v : g[name];

@@ -120,7 +120,7 @@ function HeroSettle() {
         <CheckCircle2 color={colors.primary} size={20} />
         <View>
           <Text style={styles.chipTitle}>Goa trip</Text>
-          <Text style={[styles.chipAmount, { color: colors.primary }]}>All settled 🎉</Text>
+          <Text style={[styles.chipAmount, { color: colors.primary }]}>All settled</Text>
         </View>
       </Animated.View>
       <View style={styles.settleCircle}>

@@ -2,6 +2,7 @@ import { ContactModel } from "../db/models/Contact";
 import { GroupModel } from "../db/models/Group";
 import { UserModel } from "../db/models/User";
 import { isMailConfigured, sendMail } from "./mailer";
+import type { GroupRecap } from "../recap/recap";
 
 /**
  * Emails for people who were added from someone's People list but don't have
@@ -68,7 +69,7 @@ export async function emailGuestAddedToGroup(guestId: string, groupId: string, a
     const groupName = (group as any).name ?? "a group";
     const subject = `${firstName(actorName)} added you to "${groupName}" on Speak2Split`;
     const html = layout(
-      `You're in ${escapeHtml(groupName)} 👋`,
+      `You've been added to ${escapeHtml(groupName)}`,
       [
         `Hi ${escapeHtml(firstName((guest as any).displayName))},`,
         `<b>${escapeHtml(actorName)}</b> added you to the group <b>${escapeHtml(groupName)}</b> to keep track of shared expenses.`,
@@ -140,5 +141,33 @@ export async function emailGuestsAboutExpense(expense: ExpenseLike): Promise<voi
     }
   } catch (err) {
     console.warn(`[email] expense email failed: ${(err as Error).message}`);
+  }
+}
+
+/** "Looking back at Goa" for a guest (no app): the group's recap by email. */
+export async function emailGuestTripRecap(guestId: string, recap: GroupRecap, creatorId: string): Promise<void> {
+  try {
+    if (!isMailConfigured()) return;
+    const [guest, creator, to] = await Promise.all([UserModel.findById(guestId).lean(), UserModel.findById(creatorId).lean(), guestEmail(guestId)]);
+    if (!to || !(guest as any)?.isGuest) return;
+    const actorName = (creator as any)?.displayName ?? "A friend";
+    const name = recap.group.name;
+    const awards = recap.awards
+      .slice(0, 5)
+      .map((a) => `<b>${escapeHtml(a.title)}</b>: ${escapeHtml(a.displayName)} — ${escapeHtml(a.detail)}`);
+    const html = layout(
+      `Looking back at ${escapeHtml(name)}`,
+      [
+        `Hi ${escapeHtml(firstName((guest as any).displayName))},`,
+        `Here's your group recap: <b>${escapeHtml(formatRupees(recap.totalSpent))}</b> across ${recap.expenseCount} expenses with ${recap.memberCount} people.`,
+        ...awards,
+      ],
+      actorName
+    );
+    const text = `Looking back at ${name}: ${formatRupees(recap.totalSpent)} across ${recap.expenseCount} expenses. ` +
+      recap.awards.slice(0, 5).map((a) => `${a.title}: ${a.displayName} (${a.detail})`).join("; ");
+    await safeSend(to, `Your ${name} recap`, html, text);
+  } catch (err) {
+    console.warn(`[email] recap email failed: ${(err as Error).message}`);
   }
 }

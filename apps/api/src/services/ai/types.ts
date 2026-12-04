@@ -5,7 +5,7 @@
  * Provider HTTP calls live exclusively in `services/ai/providers/`.
  */
 
-export type AiFunction = "transcribe" | "parseExpense" | "parseReceipt";
+export type AiFunction = "transcribe" | "parseExpense" | "parseReceipt" | "assistant";
 
 export type ProviderName =
   | "assemblyai"

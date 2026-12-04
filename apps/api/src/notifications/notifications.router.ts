@@ -32,7 +32,7 @@ notificationsRouter.post("/test-email", async (req: AuthedRequest, res: Response
   try {
     const { transport } = await sendMail(
       to,
-      "Speak2Split test email ✅",
+      "Speak2Split test email",
       `<p style="font-family:Arial,sans-serif;font-size:15px">Hi ${String((user as any).displayName ?? "").replace(/[<>&"]/g, "")}, email from Speak2Split is working. People you add with an email will now get updates.</p>`,
       "Email from Speak2Split is working. People you add with an email will now get updates."
     );
