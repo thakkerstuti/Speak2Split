@@ -3,7 +3,6 @@ import multer from "multer";
 import { AuthedRequest, requireAuth } from "../auth/auth.router";
 import { assertMembership } from "../groups/groups.router";
 import { parseReceipt, AiInvalidInputError, AiNotConfiguredError, AiProviderError, redactSecrets } from "../services/ai";
-import { saveFile } from "../documents/storage";
 
 export const OCR_MESSAGES = {
   unavailable: "Receipt scanning isn't available right now. You can still add the expense by typing it.",
@@ -52,7 +51,8 @@ receiptsRouter.post("/scan", upload.single("image"), async (req: AuthedRequest, 
     return res.status(500).json({ error: OCR_MESSAGES.error, code: "OCR_ERROR" });
   }
 
-  const stored = await saveFile(file.buffer, file.originalname || "receipt.jpg");
+  // The photo is only read, never stored: it isn't needed after the fields are
+  // extracted, and an unlinked copy could never be deleted on request (DPDP).
   const needsReview = result.status === "needs_confirmation" || result.data.confidence < LOW_CONFIDENCE_THRESHOLD;
 
   return res.json({
@@ -60,7 +60,6 @@ receiptsRouter.post("/scan", upload.single("image"), async (req: AuthedRequest, 
     status: result.status,
     issues: result.issues,
     provider: result.provider,
-    receiptStorageKey: stored.storageKey,
     needsReview,
     reviewMessage: needsReview ? OCR_MESSAGES.review : null,
   });

@@ -74,6 +74,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="groups/recap" options={{ href: null }} />
       <Tabs.Screen name="search" options={{ href: null }} />
       <Tabs.Screen name="assistant" options={{ href: null, tabBarStyle: { display: "none" } }} />
+      <Tabs.Screen name="delete-account" options={{ href: null, tabBarStyle: { display: "none" } }} />
     </Tabs>
   );
 }

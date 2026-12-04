@@ -20,10 +20,13 @@ export function requireAuth(req: AuthedRequest, res: Response, next: NextFunctio
   try {
     const payload = jwt.verify(header.slice(7), JWT_SECRET) as { sub: string };
     req.userId = payload.sub;
-    next();
   } catch {
     return res.status(401).json({ error: "Invalid or expired token" });
   }
+  // A deleted (or deactivated) account's token stops working straight away.
+  UserModel.exists({ _id: req.userId, isActive: true })
+    .then((ok) => (ok ? next() : res.status(401).json({ error: "This account no longer exists. Please sign in again." })))
+    .catch(next);
 }
 
 const registerSchema = z.object({

@@ -179,6 +179,11 @@ export class FakeModel {
     if (d) applyUpdate(d, update);
     return { acknowledged: true, matchedCount: d ? 1 : 0, modifiedCount: d ? 1 : 0 };
   }
+  async deleteMany(filter: Doc = {}) {
+    const before = this.docs.length;
+    this.docs = this.docs.filter((d) => !matches(d, filter));
+    return { acknowledged: true, deletedCount: before - this.docs.length };
+  }
   async updateMany(filter: Doc, update: Doc) {
     for (const d of this.docs.filter((x) => matches(x, filter))) applyUpdate(d, update);
     return { acknowledged: true };

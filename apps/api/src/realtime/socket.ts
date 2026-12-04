@@ -1,6 +1,7 @@
 import { Server as IOServer } from "socket.io";
 import type { Server as HTTPServer } from "http";
 import jwt from "jsonwebtoken";
+import { UserModel } from "../db/models/User";
 import { JWT_SECRET } from "../config";
 import { assertMembership } from "../groups/groups.router";
 
@@ -15,13 +16,20 @@ export function initRealtime(httpServer: HTTPServer) {
   io.use((socket, next) => {
     const token = socket.handshake.auth?.token as string | undefined;
     if (!token) return next(new Error("Missing auth token"));
+    let userId: string;
     try {
-      const payload = jwt.verify(token, JWT_SECRET) as { sub: string };
-      socket.data.userId = payload.sub;
-      next();
+      userId = (jwt.verify(token, JWT_SECRET) as { sub: string }).sub;
     } catch {
-      next(new Error("Invalid auth token"));
+      return next(new Error("Invalid auth token"));
     }
+    // A deleted account must not keep receiving live group updates.
+    UserModel.exists({ _id: userId, isActive: true })
+      .then((ok) => {
+        if (!ok) return next(new Error("Account no longer exists"));
+        socket.data.userId = userId;
+        next();
+      })
+      .catch(() => next(new Error("Could not verify account")));
   });
 
   io.on("connection", (socket) => {

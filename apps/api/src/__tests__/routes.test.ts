@@ -52,6 +52,7 @@ import { resetAiWarnings, resetAssemblyAiCircuitBreaker } from "../services/ai";
 import { resetMailer } from "../notifications/mailer";
 import { resetAssistantLimits } from "../assistant/assistant.router";
 import { notify } from "../notifications/notification.service";
+import { deleteFile } from "../documents/storage";
 import { runRecapThrowbacks } from "../recap/throwback";
 
 // Voice parsing must not call any external LLM in tests — with no keys set,
@@ -589,6 +590,101 @@ describe("group recap (Goa Wrapped)", () => {
 
     const second = await runRecapThrowbacks(new Date());
     expect(second.notifiedGroups).toBe(0);
+  });
+});
+
+describe("account deletion (DPDP)", () => {
+  const notifications = fakeDb.model("notifications");
+  const documents = fakeDb.model("documents");
+  const recurringModel = fakeDb.model("recurring");
+  const templates = fakeDb.model("templates");
+  const exp = (g: Doc, payer: Doc, shares: [Doc, number][], amount: number) =>
+    expenses.insert({
+      groupId: g._id, title: "Dinner", amount, createdById: payer._id, expenseDate: new Date(),
+      payers: [{ userId: payer._id, amountPaid: amount }],
+      participants: shares.map(([u, share]) => ({ userId: u._id, shareAmount: share })),
+    });
+
+  it("shows a summary first: solo groups, shared groups and what's owed", async () => {
+    const a = mkUser("Stuti");
+    const b = mkUser("Rahul");
+    mkGroup("Just me", [a]);
+    const shared = mkGroup("Flat", [a, b]);
+    exp(shared, b, [[a, 300], [b, 300]], 600);
+    const r = await call("GET", "/account/deletion-summary", a);
+    expect(r.status).toBe(200);
+    expect(r.body.soloGroups.map((g: any) => g.name)).toEqual(["Just me"]);
+    expect(r.body.sharedGroups).toMatchObject([{ name: "Flat", yourBalance: -300 }]);
+    expect(r.body).toMatchObject({ youOwe: 300, youAreOwed: 0 });
+  });
+
+  it("needs DELETE typed to confirm", async () => {
+    const a = mkUser("Stuti");
+    expect((await call("DELETE", "/account", a, {})).status).toBe(400);
+    expect((await call("DELETE", "/account", a, { confirm: "delete" })).status).toBe(400);
+    expect(users.docs.find((u) => u._id === a._id)!.isActive).toBe(true);
+  });
+
+  it("erases personal data, deletes solo groups and keeps shared balances intact as 'Deleted user'", async () => {
+    const a = mkUser("Stuti");
+    const b = mkUser("Rahul");
+    const solo = mkGroup("Just me", [a]);
+    const shared = mkGroup("Flat", [a, b]);
+    exp(solo, a, [[a, 100]], 100);
+    const sharedExp = exp(shared, a, [[a, 400], [b, 400]], 800);
+    const guestContact = contacts.insert({ ownerUserId: a._id, displayName: "Avni", firstName: "Avni", phone: "9000000000" });
+    const guest = users.insert({ email: "guest-x@guest.speak2split.internal", displayName: "Avni", isGuest: true, isActive: true, authAccounts: [] });
+    contacts.docs.find((c) => c._id === guestContact._id)!.targetUserId = guest._id;
+    members.insert({ groupId: solo._id, userId: guest._id, role: "MEMBER", status: "ACTIVE" });
+    const bsContact = contacts.insert({ ownerUserId: b._id, targetUserId: a._id, displayName: "Stuti", firstName: "Stuti", phone: "9111111111" });
+    notifications.insert({ userId: a._id, type: "OTHER", title: "x", body: "y" });
+    documents.insert({ groupId: shared._id, uploadedById: a._id, fileName: "bill.pdf", filePath: "key-1", mimeType: "application/pdf", sizeBytes: 3 });
+    recurringModel.insert({ groupId: shared._id, title: "Rent", createdById: b._id, isActive: true, payers: [{ userId: b._id, amountPaid: 100 }], participants: [{ userId: a._id }, { userId: b._id }] });
+    templates.insert({ ownerId: a._id, name: "Chai" });
+    const before = await call("GET", `/settlements/group/${shared._id}/balances`, b);
+
+    const r = await call("DELETE", "/account", a, { confirm: "DELETE" });
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ deleted: true, groupsDeleted: 1, groupsAnonymised: 1 });
+
+    const u = users.docs.find((x) => x._id === a._id)!;
+    expect(u).toMatchObject({ displayName: "Deleted user", isActive: false, authAccounts: [], phone: null, passwordHash: null });
+    expect(u.email).toMatch(/@deleted\.speak2split\.internal$/);
+    // solo group gone, with its expenses and the guest only Stuti added
+    expect(groups.docs.find((g) => g._id === solo._id)).toBeUndefined();
+    expect(expenses.docs.some((e) => e.groupId === solo._id)).toBe(false);
+    expect(users.docs.find((x) => x._id === guest._id)).toBeUndefined();
+    // shared group: amounts stay, balances unchanged for Rahul
+    expect(expenses.docs.find((e) => e._id === sharedExp._id)).toBeTruthy();
+    const after = await call("GET", `/settlements/group/${shared._id}/balances`, b);
+    expect(after.body.suggestedSettlements.map((x: any) => x.amount)).toEqual(before.body.suggestedSettlements.map((x: any) => x.amount));
+    expect(after.body.balances.find((x: any) => x.userId === a._id).displayName).toBe("Deleted user");
+    // own data erased; others' address book unlinked; uploads removed; recurring paused
+    expect(contacts.docs.some((c) => c.ownerUserId === a._id)).toBe(false);
+    expect(contacts.docs.find((c) => c._id === bsContact._id)!.targetUserId).toBeNull();
+    expect(notifications.docs.some((n) => n.userId === a._id)).toBe(false);
+    expect(documents.docs.length).toBe(0);
+    expect(deleteFile).toHaveBeenCalledWith("key-1");
+    expect(recurringModel.docs[0].isActive).toBe(false);
+    expect(templates.docs.length).toBe(0);
+  });
+
+  it("the old sign-in stops working immediately, and the email can sign up again", async () => {
+    const a = mkUser("Stuti");
+    expect((await call("DELETE", "/account", a, { confirm: "DELETE" })).status).toBe(200);
+    expect((await call("GET", "/groups", a)).status).toBe(401);
+    const again = await call("POST", "/auth/register", undefined, { email: "stuti@test.io", password: "a-new-password", displayName: "Stuti" });
+    expect(again.status).toBe(201);
+  });
+
+  it("public deletion page explains how to delete, without signing in", async () => {
+    process.env.SUPPORT_EMAIL = "help@example.com";
+    const res = await fetch(base + "/delete-account");
+    const html = await res.text();
+    delete process.env.SUPPORT_EMAIL;
+    expect(res.status).toBe(200);
+    expect(html).toContain("Delete your Speak2Split account");
+    expect(html).toContain("mailto:help@example.com");
   });
 });
 
@@ -1143,7 +1239,9 @@ describe("AI routes go through the service layer (providers mocked)", () => {
     const g = mkGroup("Flat", [a]);
     const r = await upload("/receipts/scan", a, "image", { groupId: g._id });
     expect(r.status).toBe(200);
-    expect(r.body).toMatchObject({ status: "ok", provider: "gemini", amount: 320, merchant: "CAFE COFFEE DAY", needsReview: false, receiptStorageKey: "receipt-key-1" });
+    expect(r.body).toMatchObject({ status: "ok", provider: "gemini", amount: 320, merchant: "CAFE COFFEE DAY", needsReview: false });
+    expect(r.body.receiptStorageKey).toBeUndefined();
+    expect(saveFile).not.toHaveBeenCalled(); // the photo is read, never stored
   });
 
   it("POST /receipts/scan flags needs_confirmation for review and drops invalid fields", async () => {

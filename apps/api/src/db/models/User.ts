@@ -21,6 +21,8 @@ export interface UserDoc extends Document {
   isActive: boolean;
   /** A contact added to a group without a Speak2Split account. Cannot sign in, never notified. */
   isGuest?: boolean;
+  /** Set when the person deleted their account; the record is anonymised. */
+  deletedAt?: Date;
   authAccounts: AuthAccountSubdoc[];
   createdAt: Date;
   updatedAt: Date;
@@ -47,6 +49,7 @@ const UserSchema = new Schema<UserDoc>({
   defaultCurrency: { type: String, default: "INR" },
   isActive: { type: Boolean, default: true },
   isGuest: { type: Boolean, default: false },
+  deletedAt: { type: Date },
   authAccounts: { type: [AuthAccountSchema], default: [] },
 });
 

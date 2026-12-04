@@ -209,6 +209,18 @@ export const recapApi = {
   forGroup: (groupId: string) => api.get<GroupRecap>(`/recap/group/${groupId}`).then((r) => r.data),
 };
 
+export interface DeletionSummary {
+  soloGroups: { id: string; name: string }[];
+  sharedGroups: { id: string; name: string; yourBalance: number }[];
+  youOwe: number;
+  youAreOwed: number;
+}
+export const accountApi = {
+  deletionSummary: () => api.get<DeletionSummary>("/account/deletion-summary").then((r) => r.data),
+  /** Permanently deletes the signed-in account. `confirm` must be exactly "DELETE". */
+  deleteAccount: () => api.delete("/account", { data: { confirm: "DELETE" } }).then((r) => r.data),
+};
+
 export const notificationsApi = {
   list: () => api.get<Notification[]>("/notifications").then((r) => r.data),
   markRead: (id: string) => api.post(`/notifications/${id}/read`).then((r) => r.data),

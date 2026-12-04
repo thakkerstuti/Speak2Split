@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { View, Text, StyleSheet, Alert, ScrollView } from "react-native";
+import { View, Text, StyleSheet, Alert, ScrollView, Pressable } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import Constants from "expo-constants";
@@ -150,6 +150,14 @@ export default function ProfileScreen() {
         </Card>
 
         <Button label="Log out" icon={LogOut} variant="danger" onPress={confirmLogout} style={{ marginTop: spacing.lg }} />
+        <Pressable
+          onPress={() => router.push("/(tabs)/delete-account")}
+          accessibilityRole="button"
+          hitSlop={8}
+          style={({ pressed }) => [styles.deleteLink, pressed && { opacity: 0.6 }]}
+        >
+          <Text style={styles.deleteLinkText}>Delete account</Text>
+        </Pressable>
         <Text style={styles.version}>Speak2Split {Constants.expoConfig?.version ?? ""}</Text>
       </ScrollView>
     </View>
@@ -188,5 +196,7 @@ const styles = themed(() => ({
   tipCard: { marginTop: spacing.md, backgroundColor: colors.primaryLight, borderColor: colors.primaryMuted },
   tipTitle: { fontFamily: fonts.bold, fontSize: 16, color: colors.primaryDeep },
   tipText: { fontFamily: fonts.medium, fontSize: 13, color: colors.primaryDeep, lineHeight: 21, marginTop: spacing.sm },
+  deleteLink: { alignSelf: "center", marginTop: spacing.lg, paddingVertical: 6 },
+  deleteLinkText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.negative },
   version: { fontFamily: fonts.regular, fontSize: 12, color: colors.textMuted, textAlign: "center", marginTop: spacing.md },
 }));

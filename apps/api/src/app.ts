@@ -20,6 +20,7 @@ import { voiceRouter } from "./voice/voice.router";
 import { receiptsRouter } from "./receipts/receipts.router";
 import { assistantRouter } from "./assistant/assistant.router";
 import { recapRouter } from "./recap/recap.router";
+import { accountRouter, deleteAccountPage } from "./account/account.router";
 
 /** Builds the Express app (no DB connection, no listen) so it can be tested directly. */
 export function createApp() {
@@ -46,6 +47,8 @@ export function createApp() {
   app.use("/receipts", receiptsRouter);
   app.use("/assistant", assistantRouter);
   app.use("/recap", recapRouter);
+  app.use("/account", accountRouter);
+  app.use("/delete-account", deleteAccountPage);
 
   app.use((_req, res) => res.status(404).json({ error: "Not found" }));
 
