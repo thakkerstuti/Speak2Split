@@ -37,10 +37,10 @@ export default function TabsLayout() {
   const bottomPad = Math.max(insets.bottom, 10);
   return (
     <Tabs
-      sceneContainerStyle={{ backgroundColor: colors.bg }}
       screenListeners={{ tabPress: () => haptic.select() }}
       screenOptions={{
         headerShown: false,
+        sceneStyle: { backgroundColor: colors.bg },
         tabBarHideOnKeyboard: true,
         tabBarStyle: {
           backgroundColor: colors.card,

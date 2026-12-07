@@ -44,6 +44,6 @@
     "node": ">=20.0.0"
   },
   "overrides": {
-    "react-native-svg": "15.2.0"
+    "react-native-svg": "15.8.0"
   }
 }
