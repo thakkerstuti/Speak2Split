@@ -26,7 +26,7 @@ export default function DashboardScreen() {
   const [recapOpen, setRecapOpen] = useState(false);
   // Buddy slides to the edge while you scroll, so it never covers what you're reading.
   const [buddyTucked, setBuddyTucked] = useState(false);
-  const untuckTimer = useRef<ReturnType<typeof setTimeout>>();
+  const untuckTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const tuckBuddy = () => {
     clearTimeout(untuckTimer.current);
     setBuddyTucked(true);
