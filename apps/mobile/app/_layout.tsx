@@ -17,6 +17,7 @@ import { useAuthStore } from "../store/auth-store";
 import { connectRealtime, disconnectRealtime } from "../lib/realtime";
 import { colors, useTheme, useThemeVersion } from "../lib/theme";
 import { ToastProvider } from "../components/Toast";
+import { useKeyboardInset } from "../lib/useKeyboardInset";
 import { View, ActivityIndicator, LogBox } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
@@ -151,6 +152,7 @@ export default function RootLayout() {
   const { isDark } = useTheme();
   const themeVersion = useThemeVersion();
   useKeepScreenAcrossThemeChange(themeVersion);
+  const keyboardInset = useKeyboardInset();
   const [forceReady, setForceReady] = useState(false);
   const [fontsLoaded, fontError] = useFonts({
     PlusJakartaSans_400Regular,
@@ -179,8 +181,10 @@ export default function RootLayout() {
     );
   }
 
+  // Android draws edge-to-edge, so the window no longer shrinks for the
+  // keyboard; pad by its height so inputs and buttons stay visible.
   return (
-    <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.bg }}>
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.bg, paddingBottom: keyboardInset }}>
       <QueryClientProvider client={queryClient}>
         <StatusBar style={isDark ? "light" : "dark"} />
         <ToastProvider>

@@ -7,6 +7,7 @@ import { templatesApi, expensesApi, ExpenseTemplate } from "../../../lib/api";
 import { colors, spacing, radius, typography, themed, scrims } from "../../../lib/theme";
 import { IconButton, ScreenHeader } from "../../../components/ui";
 import { useAuthStore } from "../../../store/auth-store";
+import { KeyboardInsetView } from "../../../components/KeyboardInsetView";
 
 export default function TemplatesScreen() {
   const { groupId } = useLocalSearchParams<{ groupId: string }>();
@@ -128,7 +129,7 @@ export default function TemplatesScreen() {
       />
 
       <Modal visible={createVisible} transparent animationType="slide" onRequestClose={() => setCreateVisible(false)}>
-        <View style={styles.modalOverlay}>
+        <KeyboardInsetView style={styles.modalOverlay}>
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>New template</Text>
             <TextInput style={styles.input} placeholder="Name (e.g. Rent)" placeholderTextColor={colors.textMuted} value={name} onChangeText={setName} />
@@ -141,7 +142,7 @@ export default function TemplatesScreen() {
               <Text style={styles.muted}>Cancel</Text>
             </Pressable>
           </View>
-        </View>
+        </KeyboardInsetView>
       </Modal>
     </View>
   );

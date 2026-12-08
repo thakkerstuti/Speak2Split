@@ -7,8 +7,6 @@ import {
   ActivityIndicator,
   Animated,
   Modal,
-  KeyboardAvoidingView,
-  Platform,
   ViewStyle,
   StyleProp,
   TextStyle,
@@ -19,6 +17,7 @@ import { ArrowLeft, X } from "lucide-react-native";
 import { colors, fonts, radius, spacing, shadows, themed, scrims } from "../lib/theme";
 import { avatarColors, initials, categoryMeta } from "../lib/format";
 import { haptic } from "../lib/haptics";
+import { KeyboardInsetView } from "./KeyboardInsetView";
 
 // ---------------------------------------------------------------------------
 // Layout
@@ -425,7 +424,7 @@ export function Sheet({
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.sheetOverlay}>
+      <KeyboardInsetView style={styles.sheetOverlay}>
         <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="Close" />
         <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, spacing.md) + spacing.md }]}>
           <View style={styles.sheetHandle} />
@@ -442,7 +441,7 @@ export function Sheet({
           ) : null}
           {children}
         </View>
-      </KeyboardAvoidingView>
+      </KeyboardInsetView>
     </Modal>
   );
 }

@@ -7,6 +7,7 @@ import { contactsApi } from "../../lib/api";
 import { colors, spacing, radius, typography, themed, scrims } from "../../lib/theme";
 import { IconButton, ScreenHeader } from "../../components/ui";
 import { useToast } from "../../components/Toast";
+import { KeyboardInsetView } from "../../components/KeyboardInsetView";
 
 /**
  * Contact permission is entirely optional (per spec). The app works fully
@@ -129,7 +130,7 @@ export default function PeopleScreen() {
       />
 
       <Modal visible={addModalVisible} transparent animationType="slide" onRequestClose={() => setAddModalVisible(false)}>
-        <View style={styles.modalOverlay}>
+        <KeyboardInsetView style={styles.modalOverlay}>
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>Add a person</Text>
             <Text style={styles.muted}>A phone number or email is required — this is what keeps two people with the same name from getting mixed up.</Text>
@@ -143,7 +144,7 @@ export default function PeopleScreen() {
               <Text style={styles.muted}>Cancel</Text>
             </Pressable>
           </View>
-        </View>
+        </KeyboardInsetView>
       </Modal>
     </View>
   );
