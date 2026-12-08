@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { type ComponentRef, useEffect, useRef, useState } from "react";
 import { View, Text, TextInput, Pressable, StyleSheet, KeyboardAvoidingView, Platform, ScrollView, Image, ActivityIndicator, Alert } from "react-native";
 import { Link } from "expo-router";
 import { useForm, Controller } from "react-hook-form";
@@ -26,7 +26,7 @@ export default function LoginScreen() {
   const setSession = useAuthStore((s) => s.setSession);
   const [serverError, setServerError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const passwordRef = useRef<TextInput>(null);
+  const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [socialLoading, setSocialLoading] = useState<"google" | "apple" | null>(null);
   const [appleAvailable, setAppleAvailable] = useState(false);
 
@@ -163,7 +163,7 @@ export default function LoginScreen() {
                 autoComplete="password"
                 textContentType="password"
                 returnKeyType="go"
-                onSubmitEditing={handleSubmit(onSubmit)}
+                onSubmitEditing={() => void handleSubmit(onSubmit)()}
                 value={value}
                 onChangeText={onChange}
                 onBlur={onBlur}

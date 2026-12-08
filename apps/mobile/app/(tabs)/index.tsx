@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { type ComponentRef, useMemo, useRef, useState } from "react";
 import { View, Text, StyleSheet, ScrollView, Pressable, RefreshControl } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
@@ -36,7 +36,7 @@ export default function DashboardScreen() {
     untuckTimer.current = setTimeout(() => setBuddyTucked(false), 900);
   };
   const [sharingRecap, setSharingRecap] = useState(false);
-  const recapRef = useRef<View>(null);
+  const recapRef = useRef<ComponentRef<typeof View>>(null);
   const buddySeed = useBuddySeed(user?.id);
   const toast = useToast();
 

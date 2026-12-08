@@ -1,4 +1,4 @@
-import { forwardRef } from "react";
+import { type ComponentRef, forwardRef } from "react";
 import { Text, View } from "react-native";
 import { captureRef } from "react-native-view-shot";
 import * as Sharing from "expo-sharing";
@@ -28,7 +28,7 @@ function monthLine(insight: MonthInsight): string {
 }
 
 /** "My month" card. */
-export const RecapCard = forwardRef<View, { insight: MonthInsight; monthName: string; firstName: string; seed: string }>(function RecapCard(
+export const RecapCard = forwardRef<ComponentRef<typeof View>, { insight: MonthInsight; monthName: string; firstName: string; seed: string }>(function RecapCard(
   { insight, monthName, firstName, seed },
   ref
 ) {
@@ -79,7 +79,7 @@ export const RecapCard = forwardRef<View, { insight: MonthInsight; monthName: st
 });
 
 /** Group recap card: total and the top awards, each with that person's Buddy. */
-export const TripRecapCard = forwardRef<View, { recap: GroupRecap; seedFor: (userId: string) => string; dateLabel: string }>(function TripRecapCard(
+export const TripRecapCard = forwardRef<ComponentRef<typeof View>, { recap: GroupRecap; seedFor: (userId: string) => string; dateLabel: string }>(function TripRecapCard(
   { recap, seedFor, dateLabel },
   ref
 ) {
@@ -122,7 +122,7 @@ export const TripRecapCard = forwardRef<View, { recap: GroupRecap; seedFor: (use
 });
 
 /** Turns a card into a PNG and opens the share sheet (WhatsApp, Instagram, …). */
-export async function shareRecap(view: View | null): Promise<void> {
+export async function shareRecap(view: ComponentRef<typeof View> | null): Promise<void> {
   if (!view) throw new Error("Card isn't ready yet");
   const uri = await captureRef(view, { format: "png", quality: 1, result: "tmpfile" });
   if (!(await Sharing.isAvailableAsync())) throw new Error("Sharing isn't available on this phone");

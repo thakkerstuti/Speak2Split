@@ -79,7 +79,7 @@ export default function DocumentsScreen() {
               <Text style={styles.emptyTitle}>No documents yet</Text>
               <Text style={styles.muted}>Bills, tickets, and booking confirmations for this group live here.</Text>
             </View>
-          ) : null
+          ) : undefined
         }
         renderItem={({ item }: { item: any }) => (
           <Pressable style={styles.row} onPress={() => openDocument(item.id)}>

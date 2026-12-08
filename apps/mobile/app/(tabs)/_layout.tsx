@@ -32,6 +32,13 @@ function SpeakTabButton() {
   );
 }
 
+/**
+ * Screens that live in the tab navigator but have no tab-bar button.
+ * Since expo-router 58 (SDK 58), `href: null` marks a tab as hidden, and a focused
+ * hidden tab is redirected to Home. Hiding only the button keeps the screen reachable.
+ */
+const HIDDEN_TAB = { tabBarItemStyle: { display: "none" } } as const;
+
 export default function TabsLayout() {
   const insets = useSafeAreaInsets();
   const bottomPad = Math.max(insets.bottom, 10);
@@ -65,16 +72,16 @@ export default function TabsLayout() {
       <Tabs.Screen name="add-expense" options={{ title: "Speak", tabBarButton: () => <SpeakTabButton /> }} />
       <Tabs.Screen name="people" options={{ title: "People", tabBarIcon: ({ color, size }) => <Contact2 color={color} size={size - 2} strokeWidth={2.2} /> }} />
       <Tabs.Screen name="profile" options={{ title: "Profile", tabBarIcon: ({ color, size }) => <User color={color} size={size - 2} strokeWidth={2.2} /> }} />
-      <Tabs.Screen name="notifications" options={{ href: null }} />
-      <Tabs.Screen name="groups/[groupId]" options={{ href: null }} />
-      <Tabs.Screen name="groups/shopping-list" options={{ href: null }} />
-      <Tabs.Screen name="groups/templates" options={{ href: null }} />
-      <Tabs.Screen name="groups/documents" options={{ href: null }} />
-      <Tabs.Screen name="groups/recurring" options={{ href: null }} />
-      <Tabs.Screen name="groups/recap" options={{ href: null }} />
-      <Tabs.Screen name="search" options={{ href: null }} />
-      <Tabs.Screen name="assistant" options={{ href: null, tabBarStyle: { display: "none" } }} />
-      <Tabs.Screen name="delete-account" options={{ href: null, tabBarStyle: { display: "none" } }} />
+      <Tabs.Screen name="notifications" options={HIDDEN_TAB} />
+      <Tabs.Screen name="groups/[groupId]" options={HIDDEN_TAB} />
+      <Tabs.Screen name="groups/shopping-list" options={HIDDEN_TAB} />
+      <Tabs.Screen name="groups/templates" options={HIDDEN_TAB} />
+      <Tabs.Screen name="groups/documents" options={HIDDEN_TAB} />
+      <Tabs.Screen name="groups/recurring" options={HIDDEN_TAB} />
+      <Tabs.Screen name="groups/recap" options={HIDDEN_TAB} />
+      <Tabs.Screen name="search" options={HIDDEN_TAB} />
+      <Tabs.Screen name="assistant" options={{ ...HIDDEN_TAB, tabBarStyle: { display: "none" } }} />
+      <Tabs.Screen name="delete-account" options={{ ...HIDDEN_TAB, tabBarStyle: { display: "none" } }} />
     </Tabs>
   );
 }

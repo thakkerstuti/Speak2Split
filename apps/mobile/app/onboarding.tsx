@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { View, Text, StyleSheet, Dimensions, Animated, Easing, Pressable } from "react-native";
+import { View, Text, StyleSheet, Dimensions, Animated, Easing, Pressable, type FlatList } from "react-native";
 import { useRouter } from "expo-router";
 import { Home, DollarSign, CalendarCheck, BarChart3, Wallet, Users, Mic, CheckCircle2, HandCoins } from "lucide-react-native";
 import { useAuthStore } from "../store/auth-store";
@@ -134,7 +134,7 @@ const HEROES = [HeroSplit, HeroVoice, HeroSettle];
 
 export default function OnboardingScreen() {
   const router = useRouter();
-  const scrollRef = useRef<Animated.FlatList<(typeof SLIDES)[number]>>(null);
+  const scrollRef = useRef<FlatList<(typeof SLIDES)[number]>>(null);
   const scrollX = useRef(new Animated.Value(0)).current;
   const [index, setIndex] = useState(0);
 
@@ -176,7 +176,7 @@ export default function OnboardingScreen() {
         scrollEventThrottle={16}
         onScroll={Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], { useNativeDriver: false })}
         onMomentumScrollEnd={(e) => setIndex(Math.round(e.nativeEvent.contentOffset.x / width))}
-        renderItem={({ item, index: i }) => {
+        renderItem={({ item, index: i }: { item: (typeof SLIDES)[number]; index: number }) => {
           const Hero = HEROES[i];
           const inputRange = [(i - 1) * width, i * width, (i + 1) * width];
           return (

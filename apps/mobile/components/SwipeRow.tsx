@@ -1,6 +1,6 @@
-import { ReactNode, useRef } from "react";
-import { Pressable, StyleSheet, Text } from "react-native";
-import { Swipeable } from "react-native-gesture-handler";
+import { ReactNode } from "react";
+import { Pressable, Text } from "react-native";
+import Swipeable from "react-native-gesture-handler/ReanimatedSwipeable";
 import { Trash2 } from "lucide-react-native";
 import { colors, fonts, themed } from "../lib/theme";
 import { haptic } from "../lib/haptics";
@@ -17,21 +17,19 @@ export function SwipeRow({
   enabled?: boolean;
   label?: string;
 }) {
-  const ref = useRef<Swipeable>(null);
   if (!enabled) return <>{children}</>;
   return (
     <Swipeable
-      ref={ref}
       friction={2}
       rightThreshold={56}
       overshootRight={false}
       onSwipeableOpen={() => haptic.select()}
-      renderRightActions={() => (
+      renderRightActions={(_progress, _translation, swipeable) => (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={label}
           onPress={() => {
-            ref.current?.close();
+            swipeable.close();
             onDelete();
           }}
           style={styles.action}

@@ -3,7 +3,7 @@
  * spacing, radii, shadows and type. Screens use these instead of raw values.
  * Green means someone owes you, red means you owe; Plus Jakarta Sans throughout.
  */
-import { Appearance, StyleSheet } from "react-native";
+import { Appearance, StyleSheet, type ImageStyle, type TextStyle, type ViewStyle } from "react-native";
 import { useSyncExternalStore } from "react";
 import * as SecureStore from "expo-secure-store";
 
@@ -203,11 +203,14 @@ export const colors: typeof lightColors = new Proxy({} as typeof lightColors, {
   getOwnPropertyDescriptor: (_t, key) => ({ enumerable: true, configurable: true, value: (dark ? darkColors : lightColors)[key as keyof typeof lightColors] }),
 });
 
+/** A map of style names to view, text or image styles (what StyleSheet.create accepts). */
+type NamedStyles<T> = { [P in keyof T]: ViewStyle | TextStyle | ImageStyle };
+
 /**
  * Theme-aware replacement for StyleSheet.create: the factory re-runs when the
  * theme changes, and `styles.x` always returns the current version.
  */
-export function themed<T extends StyleSheet.NamedStyles<T> | StyleSheet.NamedStyles<any>>(factory: () => T): T {
+export function themed<T extends NamedStyles<T> | NamedStyles<any>>(factory: () => T): T {
   let builtFor = -1;
   let cache = {} as T;
   return new Proxy({} as T, {

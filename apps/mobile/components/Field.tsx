@@ -1,4 +1,4 @@
-import { forwardRef, useState } from "react";
+import { type ComponentRef, forwardRef, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, TextInputProps, View } from "react-native";
 import { Eye, EyeOff } from "lucide-react-native";
 import { colors, fonts, spacing, typography, themed } from "../lib/theme";
@@ -11,7 +11,7 @@ type FieldProps = TextInputProps & {
 };
 
 /** Labelled input with a focus ring, inline error and (optionally) a show/hide password toggle. */
-export const Field = forwardRef<TextInput, FieldProps>(function Field(
+export const Field = forwardRef<ComponentRef<typeof TextInput>, FieldProps>(function Field(
   { label, error, password, style, onFocus, onBlur, ...rest },
   ref
 ) {

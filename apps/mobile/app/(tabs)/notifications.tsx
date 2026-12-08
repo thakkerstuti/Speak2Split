@@ -108,7 +108,7 @@ export default function NotificationsScreen() {
         data={sections}
         keyExtractor={(s) => s.title}
         ListEmptyComponent={
-          notificationsQuery.isLoading ? null : (
+          notificationsQuery.isLoading ? undefined : (
             <EmptyState icon={Bell} title="You're all caught up" body="New expenses, payments and reminders from your groups will show up here." />
           )
         }

@@ -125,7 +125,7 @@ export default function GroupsListScreen() {
                 <Text style={[styles.summaryValue, { color: colors.negativeDark }]}>{formatINR(totals.owe)}</Text>
               </View>
             </FadeIn>
-          ) : null
+          ) : undefined
         }
         renderItem={({ item, index }) => {
           const t = typeMeta(item.type);

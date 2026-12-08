@@ -106,7 +106,7 @@ export default function TemplatesScreen() {
               <Text style={styles.emptyTitle}>No templates yet</Text>
               <Text style={styles.muted}>Save recurring expenses like Rent or WiFi for one-tap reuse.</Text>
             </View>
-          ) : null
+          ) : undefined
         }
         renderItem={({ item }) => (
           <View style={styles.card}>

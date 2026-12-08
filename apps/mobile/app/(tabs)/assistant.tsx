@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { type ComponentRef, useEffect, useRef, useState } from "react";
 import { View, Text, TextInput, ScrollView, Pressable, KeyboardAvoidingView, Platform, ActivityIndicator } from "react-native";
 import { useRouter } from "expo-router";
 import { useFocusEffect } from "expo-router";
@@ -29,7 +29,7 @@ export default function AssistantScreen() {
   const insets = useSafeAreaInsets();
   const user = useAuthStore((s) => s.user);
   const seed = useBuddySeed(user?.id);
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const idRef = useRef(1);
   const [mode, setMode] = useState<Mode>("help");
   const [input, setInput] = useState("");
