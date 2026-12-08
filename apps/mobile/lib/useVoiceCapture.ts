@@ -1,11 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Platform } from "react-native";
-import { Audio } from "expo-av";
+import {
+  RecordingPresets,
+  requestRecordingPermissionsAsync,
+  setAudioModeAsync,
+  useAudioRecorder,
+  type RecorderState,
+} from "expo-audio";
 import { api } from "./api";
 
 export type CaptureState = "idle" | "listening" | "transcribing" | "error";
 
-/** Voice-activity tuning (dBFS from expo-av metering, -160..0). */
+const RECORDING_OPTIONS = { ...RecordingPresets.HIGH_QUALITY, isMeteringEnabled: true };
+
+/** Voice-activity tuning (dBFS from expo-audio metering, -160..0). */
 const SILENCE_TO_STOP_MS = 1500; // stop this long after the speaker goes quiet
 const MIN_SPEECH_MS = 300; // need this much speech before silence can end the take
 const NO_SPEECH_TIMEOUT_MS = 8000; // nothing heard at all -> give up politely
@@ -48,7 +56,11 @@ export function useVoiceCapture({ onTranscript }: { onTranscript: (text: string)
   const [error, setError] = useState<string | null>(null);
   const [autoStop, setAutoStop] = useState(true);
 
-  const recRef = useRef<Audio.Recording | null>(null);
+  // One native recorder per screen; expo-audio releases it when the screen unmounts.
+  const recorder = useAudioRecorder(RECORDING_OPTIONS);
+  // True while a take is running; the poll timer feeds the voice-activity detector.
+  const recRef = useRef(false);
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const vadRef = useRef<VadState>(freshVad());
   const finishingRef = useRef(false);
   const sessionRef = useRef(0); // invalidates in-flight work after cancel/restart
@@ -59,21 +71,22 @@ export function useVoiceCapture({ onTranscript }: { onTranscript: (text: string)
     if (finishingRef.current) return;
     finishingRef.current = true;
     const session = sessionRef.current;
-    const rec = recRef.current;
-    recRef.current = null;
+    const wasRecording = recRef.current;
+    recRef.current = false;
+    if (pollRef.current) clearInterval(pollRef.current);
+    pollRef.current = null;
     setLevel(0);
 
     let uri: string | null = null;
-    if (rec) {
+    if (wasRecording) {
       try {
-        rec.setOnRecordingStatusUpdate(null);
-        await rec.stopAndUnloadAsync();
+        await recorder.stop();
       } catch {
-        // already stopped / unloaded
+        // already stopped
       }
-      uri = rec.getURI();
+      uri = recorder.uri;
     }
-    await Audio.setAudioModeAsync({ allowsRecordingIOS: false }).catch(() => {});
+    await setAudioModeAsync({ allowsRecording: false }).catch(() => {});
     finishingRef.current = false;
 
     if (reason === "cancel") {
@@ -112,7 +125,8 @@ export function useVoiceCapture({ onTranscript }: { onTranscript: (text: string)
       if (session !== sessionRef.current) return; // cancelled meanwhile
 
       const text = (data?.transcript || "").trim();
-      if (!text) {
+      // Speech-to-text returns things like "." for silence; treat punctuation-only as nothing heard.
+      if (!text.replace(/[\s.,!?;:'"…\-–—]/g, "")) {
         setError("I couldn't make out any words. Try again a little closer to the mic.");
         setState("error");
         return;
@@ -131,10 +145,10 @@ export function useVoiceCapture({ onTranscript }: { onTranscript: (text: string)
       );
       setState("error");
     }
-  }, []);
+  }, [recorder]);
 
   const onStatus = useCallback(
-    (status: Audio.RecordingStatus) => {
+    (status: RecorderState) => {
       if (!status.isRecording) return;
       const vad = vadRef.current;
       const duration = status.durationMillis ?? 0;
@@ -185,25 +199,25 @@ export function useVoiceCapture({ onTranscript }: { onTranscript: (text: string)
     setAutoStop(true);
     vadRef.current = freshVad();
     try {
-      const perm = await Audio.requestPermissionsAsync();
+      const perm = await requestRecordingPermissionsAsync();
       if (perm.status !== "granted") {
         setError("Microphone access is off. Enable it in Settings to add expenses by voice.");
         setState("error");
         return;
       }
-      await Audio.setAudioModeAsync({ allowsRecordingIOS: true, playsInSilentModeIOS: true });
-      const { recording } = await Audio.Recording.createAsync(
-        { ...Audio.RecordingOptionsPresets.HIGH_QUALITY, isMeteringEnabled: true },
-        onStatus,
-        STATUS_INTERVAL_MS
-      );
-      recRef.current = recording;
+      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      await recorder.prepareToRecordAsync();
+      recorder.record();
+      recRef.current = true;
+      pollRef.current = setInterval(() => {
+        if (recRef.current) onStatus(recorder.getStatus());
+      }, STATUS_INTERVAL_MS);
       setState("listening");
-    } catch (err: any) {
+    } catch {
       setError("Couldn't start the microphone. Close other apps using it and try again.");
       setState("error");
     }
-  }, [onStatus]);
+  }, [onStatus, recorder]);
 
   const stop = useCallback(() => finish("done"), [finish]);
 
@@ -223,14 +237,20 @@ export function useVoiceCapture({ onTranscript }: { onTranscript: (text: string)
   useEffect(
     () => () => {
       sessionRef.current += 1;
-      const rec = recRef.current;
-      recRef.current = null;
-      if (rec) {
-        rec.setOnRecordingStatusUpdate(null);
-        rec.stopAndUnloadAsync().catch(() => {});
+      if (pollRef.current) clearInterval(pollRef.current);
+      pollRef.current = null;
+      const wasRecording = recRef.current;
+      recRef.current = false;
+      if (wasRecording) {
+        // The recorder may already be released by expo-audio at this point; that also stops it.
+        try {
+          recorder.stop().catch(() => {});
+        } catch {
+          // already released
+        }
       }
     },
-    []
+    [recorder]
   );
 
   return { state, level, elapsedMs, error, autoStop, start, stop, cancel, reset };

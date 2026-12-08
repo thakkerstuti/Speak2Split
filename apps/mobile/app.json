@@ -26,7 +26,7 @@
       "expo-secure-store",
       "expo-apple-authentication",
       [
-        "expo-av",
+        "expo-audio",
         {
           "microphonePermission": "Speak2Split uses the microphone so you can add expenses by voice."
         }
