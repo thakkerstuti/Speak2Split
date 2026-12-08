@@ -11,17 +11,20 @@
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "icon": "./assets/icon.png",
-    "splash": {
-      "image": "./assets/splash-icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#1E1B4B"
-    },
     "androidStatusBar": {
       "backgroundColor": "#F8FAFD",
       "barStyle": "dark-content"
     },
     "plugins": [
       "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "resizeMode": "contain",
+          "backgroundColor": "#1E1B4B"
+        }
+      ],
       "expo-font",
       "expo-secure-store",
       "expo-apple-authentication",

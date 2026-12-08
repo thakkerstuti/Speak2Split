@@ -169,7 +169,7 @@ export default function GroupRecapScreen() {
                       {m.isGuest ? <Text style={styles.guest}>  · no app yet</Text> : null}
                     </Text>
                     <Text style={styles.memberMeta}>
-                      paid {formatINR(m.paid)} · their share {formatINR(m.share)}
+                      paid {formatINR(m.paid)} · {m.userId === me?.id ? "your" : "their"} share {formatINR(m.share)}
                     </Text>
                   </View>
                   {m.userId !== me?.id ? (
