@@ -193,6 +193,91 @@ describe("parseExpense (mocked providers)", () => {
     expect(r.data.payerMentions).toEqual([]);
   });
 
+  // ---------------- several payers, items mistaken for people ----------------
+  // Generated from data (any names, any count up to 15) — no single example baked in.
+
+  const FRIENDS = ["Asha", "Dev", "Kiran", "Meera", "Neel", "Priya", "Rohan", "Sara", "Tanvi", "Yash", "Zoya", "Omar", "Lina", "Arjun"];
+  const payersOf = (count: number) => [
+    { mention: "me", amountPaid: 60 },
+    ...FRIENDS.slice(0, count - 1).map((mention, i) => ({ mention, amountPaid: 25 + i * 41 })),
+  ];
+  const sumOf = (p: { amountPaid: number }[]) => p.reduce((s, x) => s + x.amountPaid, 0);
+  const sentenceOf = (p: { mention: string; amountPaid: number }[]) =>
+    p.map((x, i) => `${x.mention === "me" ? "I" : x.mention} paid ${x.amountPaid} for item${i}`).join(" and ");
+
+  for (const count of [2, 7, 15]) {
+    it(`${count} payers: fixes a total that copied one payer's amount, and drops item words`, async () => {
+      process.env.GEMINI_API_KEY = "gem_test";
+      const payers = payersOf(count);
+      const modelReply = {
+        ...validDraft,
+        title: "Mixed",
+        amount: payers[0].amountPaid,
+        category: "general",
+        payerMentions: payers,
+        participantMentions: ["me", "taxi", ...payers.slice(1).map((p) => p.mention)],
+      };
+      mockFetch({ [URLS.geminiPrefix]: () => geminiText(json(modelReply)) });
+
+      const r = await parseExpense(sentenceOf(payers), { knownNames: FRIENDS });
+
+      expect(r.status).toBe("ok");
+      expect(r.data.amount).toBe(sumOf(payers));
+      expect(r.data.payerMentions).toEqual(payers);
+      expect(r.data.participantMentions).not.toContain("taxi");
+      expect(r.data.ambiguityNotes.join(" ")).toMatch(/"taxi"/);
+    });
+  }
+
+  it("fills in a missing total from the payers' amounts", async () => {
+    process.env.GEMINI_API_KEY = "gem_test";
+    const modelReply = {
+      ...validDraft,
+      amount: null,
+      payerMentions: [
+        { mention: "me", amountPaid: 210 },
+        { mention: "Sara", amountPaid: "90" },
+      ],
+    };
+    mockFetch({ [URLS.geminiPrefix]: () => geminiText(json(modelReply)) });
+    const r = await parseExpense("I paid 210 and Sara paid 90");
+    expect(r.status).toBe("ok");
+    expect(r.data.amount).toBe(300);
+  });
+
+  it("does not paper over a real mismatch between the total and the payers", async () => {
+    process.env.GEMINI_API_KEY = "gem_test";
+    const modelReply = {
+      ...validDraft,
+      amount: 1200,
+      payerMentions: [
+        { mention: "me", amountPaid: 500 },
+        { mention: "Rahul", amountPaid: 600 },
+      ],
+    };
+    mockFetch({ [URLS.geminiPrefix]: () => geminiText(json(modelReply)) });
+    const r = await parseExpense("Dinner 1200, I paid 500 and Rahul paid 600");
+    expect(r.status).toBe("needs_confirmation");
+    expect(r.data.payerMentions).toEqual([]);
+  });
+
+  it("keeps a known friend whose name is also an everyday word", async () => {
+    process.env.GEMINI_API_KEY = "gem_test";
+    mockFetch({ [URLS.geminiPrefix]: () => geminiText(json({ ...validDraft, participantMentions: ["me", "Ride"] })) });
+    const r = await parseExpense("Dinner 1200 with Ride", { knownNames: ["Ride"] });
+    expect(r.data.participantMentions).toEqual(["me", "Ride"]);
+  });
+
+  it("offline: reads every payer in a long sentence and sums the total", async () => {
+    mockFetch({});
+    const payers = payersOf(12);
+    const r = await parseExpense(sentenceOf(payers), { knownNames: FRIENDS });
+    expect(r.provider).toBe("heuristic");
+    expect(r.data.amount).toBe(sumOf(payers));
+    expect(r.data.payerMentions).toEqual(payers);
+    expect(r.data.participantMentions).toEqual([]);
+  });
+
   // ---------------- offline heuristic ----------------
 
   it("uses the offline heuristic when no provider is configured — always needs_confirmation", async () => {

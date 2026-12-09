@@ -188,7 +188,7 @@ export default function DashboardScreen() {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.speakTitle}>Just say it</Text>
-              <Text style={styles.speakSub}>“Dinner 1200 with Rahul and Aisha”</Text>
+              <Text style={styles.speakSub}>Say who paid what — I'll split it</Text>
             </View>
             <ChevronRight color={colors.primary} size={20} />
           </PressableScale>

@@ -1,4 +1,11 @@
-import { parseExpenseUtterance, ExpenseParseError, LlmClient, heuristicExpenseDraft } from "../src/parsing/expense-parser";
+import {
+  parseExpenseUtterance,
+  ExpenseParseError,
+  LlmClient,
+  heuristicExpenseDraft,
+  looksLikePerson,
+  dropNonPersonMentions,
+} from "../src/parsing/expense-parser";
 
 class FakeLlmClient implements LlmClient {
   constructor(private readonly response: string) {}
@@ -113,6 +120,61 @@ describe("offline heuristic (used by the API only when no AI provider is reachab
     expect(draft.ambiguityNotes[0]).toMatch(/offline/);
   });
 
+  // Payer sentences are generated from data, so no single example is baked in.
+  const NAMES = ["Asha", "Dev", "Kiran", "Meera", "Neel", "Priya", "Rohan", "Sara", "Tanvi", "Yash", "Zoya", "Omar", "Lina", "Arjun"];
+  const ITEMS = ["cab", "lunch", "tickets", "snacks", "petrol", "groceries", "parking", "dessert", "something"];
+  const VERBS = ["paid", "spent", "gave"];
+  const JOINERS = [" and ", ", ", ", then ", " and also "];
+  const payersOf = (count: number) => [
+    { who: "me", amt: 75 },
+    ...NAMES.slice(0, count - 1).map((who, i) => ({ who, amt: 40 + i * 37 + (i % 2 ? 0.5 : 0) })),
+  ];
+  const sentenceOf = (payers: { who: string; amt: number }[]) =>
+    payers
+      .map((p, i) => `${i ? JOINERS[i % JOINERS.length] : ""}${p.who === "me" ? "I" : p.who} ${VERBS[i % VERBS.length]} ${p.amt} for ${ITEMS[i % ITEMS.length]}`)
+      .join("");
+  const sumOf = (payers: { amt: number }[]) => Math.round(payers.reduce((s, p) => s + p.amt, 0) * 100) / 100;
+
+  for (const count of [2, 3, 6, 10, 15]) {
+    it(`reads ${count} payers from one sentence and totals what they paid`, () => {
+      const payers = payersOf(count);
+      const draft = heuristicExpenseDraft(sentenceOf(payers), NAMES);
+      expect(draft.payerMentions).toEqual(payers.map((p) => ({ mention: p.who, amountPaid: p.amt })));
+      expect(draft.amount).toBe(sumOf(payers));
+      // Nobody was said to share it → the app splits it across the whole group.
+      expect(draft.participantMentions).toEqual([]);
+      const people = draft.payerMentions.map((p) => p.mention.toLowerCase());
+      for (const item of ITEMS) expect(people).not.toContain(item);
+    });
+  }
+
+  it("works when I am not the first payer, or not a payer at all", () => {
+    const draft = heuristicExpenseDraft("Kiran paid 300 for tickets and Omar spent 200 on snacks", NAMES);
+    expect(draft.payerMentions).toEqual([
+      { mention: "Kiran", amountPaid: 300 },
+      { mention: "Omar", amountPaid: 200 },
+    ]);
+    expect(draft.amount).toBe(500);
+  });
+
+  it("titles a mixed purchase from its items and files it as general", () => {
+    const draft = heuristicExpenseDraft("I paid 50 for parking and Lina paid 90 for dessert", NAMES);
+    expect(draft.title).toBe("Parking and dessert");
+    expect(draft.category).toBe("general");
+  });
+
+  it("never turns what the money was for into a person", () => {
+    for (const item of ["cab", "food", "drinks", "something", "petrol"]) {
+      const draft = heuristicExpenseDraft(`I paid 300 for ${item}`);
+      const people = [...draft.participantMentions, ...draft.payerMentions.map((p) => p.mention)];
+      expect(people.filter((p) => p !== "me")).toEqual([]);
+    }
+  });
+
+  it("keeps names that contain 'i' or 'me' (the old check dropped them)", () => {
+    expect(heuristicExpenseDraft("Dinner 900 with Priya and Meera").participantMentions).toEqual(["me", "Priya", "Meera"]);
+  });
+
   it("reads comma-grouped amounts in full (2,000 is 2000, never 2)", () => {
     expect(heuristicExpenseDraft("i spent 2,000 on food").amount).toBe(2000);
     expect(heuristicExpenseDraft("Rent 2,400 split with Rahul").amount).toBe(2400);
@@ -120,6 +182,42 @@ describe("offline heuristic (used by the API only when no AI provider is reachab
     expect(heuristicExpenseDraft("paid 1,250.50 for cab").amount).toBe(1250.5);
     expect(heuristicExpenseDraft("paid ₹1200.50 for cab").amount).toBe(1200.5);
     expect(heuristicExpenseDraft("coffee 80").amount).toBe(80);
+  });
+});
+
+describe("looksLikePerson / dropNonPersonMentions", () => {
+  it("treats item and filler words as not people, real names as people", () => {
+    for (const w of ["cab", "Cab", "food", "something", "something else", "cab ride", "500", "₹120"]) {
+      expect(looksLikePerson(w)).toBe(false);
+    }
+    for (const w of ["me", "I", "Neel", "Tanvi", "Rahul Sharma"]) expect(looksLikePerson(w)).toBe(true);
+  });
+
+  it("keeps a known person even if their name is an everyday word", () => {
+    expect(looksLikePerson("Ride")).toBe(false);
+    expect(looksLikePerson("Ride", ["Ride Kapoor"])).toBe(true);
+  });
+
+  it("removes item mentions from payers, participants and share maps, with a note", () => {
+    const out = dropNonPersonMentions({
+      payerMentions: [
+        { mention: "me", amountPaid: 80 },
+        { mention: "taxi", amountPaid: 80 },
+      ],
+      participantMentions: ["me", "taxi", "Neel"],
+      exactShares: { me: 40, taxi: 40 },
+      ambiguityNotes: [],
+    });
+    expect(out.payerMentions).toEqual([{ mention: "me", amountPaid: 80 }]);
+    expect(out.participantMentions).toEqual(["me", "Neel"]);
+    expect(out.exactShares).toEqual({ me: 40 });
+    expect(out.ambiguityNotes).toEqual([`Ignored "taxi" — that's what the money was for, not a person.`]);
+  });
+
+  it("leaves a clean draft untouched", () => {
+    const draft = { payerMentions: [{ mention: "me", amountPaid: 1 }], participantMentions: ["me", "Rahul"], ambiguityNotes: [] };
+    expect(dropNonPersonMentions(draft)).toMatchObject(draft);
+    expect(dropNonPersonMentions(draft).ambiguityNotes).toEqual([]);
   });
 });
 

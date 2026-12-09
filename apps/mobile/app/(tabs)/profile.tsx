@@ -11,6 +11,7 @@ import { useToast } from "../../components/Toast";
 import { BuddyAvatar, nextBuddyLook, useBuddySeed } from "../../components/Buddy";
 import { FadeIn, GradientCard } from "../../components/motion";
 import { groupsApi, contactsApi, notificationsApi } from "../../lib/api";
+import { setReviewBeforeSaving, useReviewBeforeSaving } from "../../lib/voicePrefs";
 
 const THEME_OPTIONS: { id: ThemePreference; label: string }[] = [
   { id: "system", label: "Match phone" },
@@ -46,6 +47,7 @@ export default function ProfileScreen() {
     }
   };
   const chooseTheme = (id: ThemePreference) => setThemePreference(id);
+  const reviewVoice = useReviewBeforeSaving();
   const groupsQuery = useQuery({ queryKey: ["groups"], queryFn: groupsApi.list });
   const peopleQuery = useQuery({ queryKey: ["contacts"], queryFn: contactsApi.list });
 
@@ -138,14 +140,27 @@ export default function ProfileScreen() {
           </View>
         </Card>
 
+        <Card style={{ marginTop: spacing.md }}>
+          <Text style={styles.sectionTitle}>Voice expenses</Text>
+          <View style={styles.themeRow}>
+            <Chip label="Save straight away" selected={!reviewVoice} onPress={() => setReviewBeforeSaving(false)} />
+            <Chip label="Review before saving" selected={reviewVoice} onPress={() => setReviewBeforeSaving(true)} />
+          </View>
+          <Text style={[styles.tipText, { marginTop: spacing.sm }]}>
+            {reviewVoice
+              ? "You'll see every spoken expense before it's saved."
+              : "Spoken expenses save right away, with Undo. I only stop to ask when something is unclear."}
+          </Text>
+        </Card>
+
         <Card style={styles.tipCard}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
             {icon(Mic, colors.primary, colors.onDark)}
             <Text style={styles.tipTitle}>Voice tips</Text>
           </View>
           <Text style={styles.tipText}>
-            • Say the amount, what it was for and who shared it.{"\n"}• Mention the group name to pick it — e.g. “for the Goa trip”.{"\n"}• Say “I paid” or
-            “Rahul paid” to set the payer.{"\n"}• It stops listening automatically when you finish.
+            • Say who paid, how much, and what it was for — for as many people as you like, in one go.{"\n"}• Say the group's
+            name to pick it, or let me work it out.{"\n"}• It stops listening automatically when you finish.
           </Text>
         </Card>
 

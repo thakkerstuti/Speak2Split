@@ -1,4 +1,4 @@
-import { EXPENSE_PARSER_SYSTEM_PROMPT, heuristicExpenseDraft, stripCodeFences } from "@speak2split/shared";
+import { EXPENSE_PARSER_SYSTEM_PROMPT, dropNonPersonMentions, heuristicExpenseDraft, stripCodeFences } from "@speak2split/shared";
 import { z } from "zod";
 import { AiInvalidInputError, AiNotConfiguredError, AiResult, ProviderName } from "./types";
 import { resolveChain, timeoutFor } from "./config";
@@ -15,7 +15,11 @@ import {
 } from "./schemas";
 
 export interface ParseExpenseContext {
-  /** Names the user is likely to mention (e.g. group members) — spelling hints only, never auto-resolved. */
+  /**
+   * First names the user is likely to mention (group members, People). Spelling
+   * hints only, never auto-resolved; also keeps a friend really called e.g.
+   * "Chai" from being dropped as an item word.
+   */
   knownNames?: string[];
   /** Currency to assume when none is spoken. */
   defaultCurrency?: string;
@@ -50,9 +54,34 @@ function checkReply(raw: string): Checked {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     return { ok: false, issues: ["reply was not a JSON object"], value: undefined };
   }
+  value = repairMultiPayerTotal(value as Record<string, unknown>);
   const r = ExpenseDraftSchema.safeParse(value);
   if (r.success) return { ok: true, data: r.data };
   return { ok: false, issues: formatIssues(r.error), value, error: r.error };
+}
+
+const asNumber = (v: unknown): number | null => {
+  if (typeof v === "number" && Number.isFinite(v)) return v;
+  if (typeof v === "string" && /^\d[\d,]*(\.\d+)?$/.test(v.trim())) return Number(v.replace(/,/g, ""));
+  return null;
+};
+
+/**
+ * Several people each paid a stated amount, so the total is their sum. Models
+ * sometimes leave the total empty or copy just one payer's amount; fix only
+ * those two cases.
+ * Any other mismatch is left for validation to reject and the user to check.
+ */
+function repairMultiPayerTotal(value: Record<string, unknown>): Record<string, unknown> {
+  const payers = value.payerMentions;
+  if (!Array.isArray(payers) || payers.length < 2) return value;
+  const paid = payers.map((p) => (p && typeof p === "object" ? asNumber((p as Record<string, unknown>).amountPaid) : null));
+  if (paid.some((v) => v == null)) return value;
+  const sum = Math.round((paid as number[]).reduce((a, b) => a + b, 0) * 100) / 100;
+  const amount = value.amount == null ? null : asNumber(value.amount);
+  if (amount === sum) return value;
+  if (amount == null || (paid as number[]).includes(amount)) return { ...value, amount: sum };
+  return value;
 }
 
 /** Only fields that passed validation, with safe defaults for the rest. Always schema-valid. */
@@ -72,6 +101,12 @@ function safeDraft(value: unknown, error?: z.ZodError): ExpenseDraft {
  *  - No provider reachable → offline heuristic, always "needs_confirmation".
  */
 export async function parseExpense(text: string, context: ParseExpenseContext = {}): Promise<AiResult<ExpenseDraft>> {
+  const result = await extractDraft(text, context);
+  // Whatever produced the draft, what the money was for never becomes a person.
+  return { ...result, data: dropNonPersonMentions(result.data, context.knownNames) };
+}
+
+async function extractDraft(text: string, context: ParseExpenseContext): Promise<AiResult<ExpenseDraft>> {
   const utterance = (text ?? "").trim();
   if (!utterance) throw new AiInvalidInputError("Nothing to parse — the text is empty");
   if (utterance.length > MAX_TEXT) throw new AiInvalidInputError(`Text is too long to parse (max ${MAX_TEXT} characters)`);
@@ -112,7 +147,7 @@ export async function parseExpense(text: string, context: ParseExpenseContext = 
   }
 
   // Last resort: offline keyword extraction. Never trusted without the user confirming.
-  const guess = heuristicExpenseDraft(utterance);
+  const guess = heuristicExpenseDraft(utterance, context.knownNames);
   const checked = ExpenseDraftSchema.safeParse(guess);
   return {
     status: "needs_confirmation",

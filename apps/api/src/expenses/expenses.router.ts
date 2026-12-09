@@ -8,7 +8,7 @@ import { ActivityEventModel } from "../db/models/ActivityEvent";
 import { AuthedRequest, requireAuth } from "../auth/auth.router";
 import { assertMembership } from "../groups/groups.router";
 import { objectId, validateObjectIdParams } from "../validation";
-import { calculateSplit, SplitValidationError, resolveNames } from "@speak2split/shared";
+import { calculateSplit, SplitValidationError, resolveNames, type ResolvionCandidate } from "@speak2split/shared";
 import { parseExpense, AiInvalidInputError } from "../services/ai";
 import { broadcastToGroup } from "../realtime/socket";
 import { buildCandidatePoolForGroup } from "../resolution/resolution.router";
@@ -183,25 +183,27 @@ expensesRouter.post("/parse", async (req: AuthedRequest, res: Response) => {
     // AI service layer: validated draft, or "needs_confirmation" with only the
     // fields that passed validation. Nothing here is ever saved — POST /expenses
     // is the only write, after the user confirms the draft in the app.
-    let parsedResult;
-    try {
-      parsedResult = await parseExpense(utterance, { defaultCurrency: "INR" });
-    } catch (err) {
-      if (err instanceof AiInvalidInputError) return res.status(422).json({ error: err.message, code: "INVALID_TEXT" });
-      throw err;
-    }
-    const draft = parsedResult.data;
-    const aiMeta = { status: parsedResult.status, issues: parsedResult.issues, provider: parsedResult.provider };
-
-    const selfAliases = new Set(["me", "i", "myself"]);
-    const allMentions = [...draft.payerMentions.map((p) => p.mention), ...draft.participantMentions].filter(
-      (m) => !selfAliases.has(m.toLowerCase())
-    );
-    const uniqueMentions = [...new Set(allMentions)];
+    // knownNames (first names only) lets the parser tell the group's people
+    // apart from what the money was for.
+    const parseWith = async (pools: ResolvionCandidate[][]) => {
+      const knownNames = [...new Set(pools.flat().map((c) => c.firstName).filter(Boolean))].slice(0, 100);
+      const parsedResult = await parseExpense(utterance, { defaultCurrency: "INR", knownNames });
+      const draft = parsedResult.data;
+      const selfAliases = new Set(["me", "i", "myself"]);
+      const allMentions = [...draft.payerMentions.map((p) => p.mention), ...draft.participantMentions].filter(
+        (m) => !selfAliases.has(m.toLowerCase())
+      );
+      return {
+        draft,
+        aiMeta: { status: parsedResult.status, issues: parsedResult.issues, provider: parsedResult.provider },
+        uniqueMentions: [...new Set(allMentions)],
+      };
+    };
 
     // ---- Explicit group: unchanged behaviour ----
     if (requestedGroupId) {
       const candidatePool = await buildCandidatePoolForGroup(userId, requestedGroupId);
+      const { draft, aiMeta, uniqueMentions } = await parseWith([candidatePool]);
       const resolvedMentions = toResolvedMentions(uniqueMentions, resolveNames(uniqueMentions, candidatePool));
       const needsDisambiguation = Object.values(resolvedMentions).some((r: any) => r.status !== "RESOLVED");
       const group = await GroupModel.findById(requestedGroupId).lean();
@@ -241,12 +243,13 @@ expensesRouter.post("/parse", async (req: AuthedRequest, res: Response) => {
       .sort((a, b) => (lastActivityOf(b) ?? 0) - (lastActivityOf(a) ?? 0))
       .slice(0, MAX_GROUPS_FOR_INFERENCE);
 
+    const pools = await Promise.all(candidateGroups.map((g) => buildCandidatePoolForGroup(userId, String(g._id))));
+    const { draft, aiMeta, uniqueMentions } = await parseWith(pools);
+
     const perGroup = await Promise.all(
-      candidateGroups.map(async (g) => {
+      candidateGroups.map(async (g, i) => {
         const gid = String(g._id);
-        const resolutions = uniqueMentions.length
-          ? resolveNames(uniqueMentions, await buildCandidatePoolForGroup(userId, gid))
-          : ({} as Resolutions);
+        const resolutions = uniqueMentions.length ? resolveNames(uniqueMentions, pools[i]) : ({} as Resolutions);
         let memberMatches = 0;
         let ambiguousMemberMatches = 0;
         for (const m of uniqueMentions) {
@@ -286,6 +289,7 @@ expensesRouter.post("/parse", async (req: AuthedRequest, res: Response) => {
       },
     });
   } catch (err) {
+    if (err instanceof AiInvalidInputError) return res.status(422).json({ error: err.message, code: "INVALID_TEXT" });
     console.error("Error in /expenses/parse:", err);
     return res.status(500).json({ error: "Couldn't process that expense. Please try again." });
   }

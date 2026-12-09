@@ -94,11 +94,11 @@ function HeroVoice() {
         <Mic color={colors.onDark} size={44} strokeWidth={2.2} />
       </View>
       <Animated.View style={[styles.bubble, { top: 8, right: 0 }, float]}>
-        <Text style={styles.bubbleText}>“Dinner 1200 with Rahul”</Text>
+        <Text style={styles.bubbleText}>Say who paid what</Text>
       </Animated.View>
       <Animated.View style={[styles.bubble, styles.bubbleResult, { bottom: 10, left: 0 }, float]}>
         <CheckCircle2 color={colors.positiveDark} size={16} />
-        <Text style={[styles.bubbleText, { color: colors.positiveDark }]}>₹600 each</Text>
+        <Text style={[styles.bubbleText, { color: colors.positiveDark }]}>Split for you</Text>
       </Animated.View>
     </View>
   );
@@ -112,7 +112,7 @@ function HeroSettle() {
       <Animated.View style={[styles.balanceChip, { top: 20, left: 0 }, float]}>
         <HandCoins color={colors.positiveDark} size={20} />
         <View>
-          <Text style={styles.chipTitle}>Rahul owes you</Text>
+          <Text style={styles.chipTitle}>A friend owes you</Text>
           <Text style={[styles.chipAmount, { color: colors.positiveDark }]}>₹600</Text>
         </View>
       </Animated.View>

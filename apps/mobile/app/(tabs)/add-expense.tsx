@@ -24,7 +24,6 @@ import {
   Image as ImageIcon,
   AlertCircle,
   UserPlus,
-  Sparkles,
   Users,
   Square,
 } from "lucide-react-native";
@@ -40,6 +39,7 @@ import { Avatar, Button, Card, Chip, ScreenHeader, Sheet } from "../../component
 import { SuccessBurst, FadeIn } from "../../components/motion";
 import { useToast } from "../../components/Toast";
 import { haptic } from "../../lib/haptics";
+import { getReviewBeforeSaving } from "../../lib/voicePrefs";
 
 type Mode = "voice" | "receipt" | "manual";
 
@@ -51,12 +51,6 @@ const MODES: { id: Mode; label: string; icon: any }[] = [
 
 const SELF = new Set(["me", "i", "myself"]);
 const isSelf = (m: string) => SELF.has(m.trim().toLowerCase());
-
-const EXAMPLES = [
-  "Paid ₹1,200 for dinner with Rahul and Aisha",
-  "Uber to the airport 650, split with Priya",
-  "Electricity bill 2400 for the flat",
-];
 
 // ---------------------------------------------------------------------------
 // Types for POST /expenses/parse
@@ -303,6 +297,12 @@ function VoiceFlow({
   const [payerSheet, setPayerSheet] = useState(false);
   const [addPersonFor, setAddPersonFor] = useState<string | null>(null);
   const [saved, setSaved] = useState<{ id?: string; title: string; amount: number; groupName: string; groupId: string } | null>(null);
+  // Speak → saved, no review, unless the user turned on "Review before saving"
+  // or something genuinely needs them (holdReasons says what).
+  const [autoSaving, setAutoSaving] = useState(false);
+  const autoSaveTried = useRef(false);
+  const [holdReasons, setHoldReasons] = useState<string[]>([]);
+  const [payersUnclear, setPayersUnclear] = useState(false);
 
   const parseSeq = useRef(0);
 
@@ -382,17 +382,24 @@ function VoiceFlow({
           if (uid) payers.push({ userId: uid, amountPaid: Number(p.amountPaid ?? total) });
         }
         const sum = payers.reduce((s, p) => s + p.amountPaid, 0);
-        if (payers.length > 1 && total > 0 && Math.abs(sum - total) < 0.01) {
+        const payersAddUp = payers.length > 1 && total > 0 && Math.abs(sum - total) < 0.01;
+        if (payersAddUp) {
           setMultiPayers(payers);
           setPayerId(payers[0].userId);
         } else {
           setMultiPayers(null);
           setPayerId(payers[0]?.userId ?? myId);
         }
+        // Several people paid but their amounts couldn't be used — never save that as one payer.
+        setPayersUnclear((draft.payerMentions?.length ?? 0) > 1 && !payersAddUp);
 
+        setHoldReasons([]);
+        autoSaveTried.current = false;
+        setAutoSaving(!opts.keepFields && !getReviewBeforeSaving());
         setPhase("review");
       } catch (err: any) {
         if (seq !== parseSeq.current) return;
+        setAutoSaving(false);
         const code = err?.response?.data?.code;
         setParseError(
           code === "NO_GROUPS"
@@ -419,6 +426,8 @@ function VoiceFlow({
     setParseError(null);
     setResult(null);
     setSaved(null);
+    setAutoSaving(false);
+    setHoldReasons([]);
     setTranscript("");
     setPhase("idle");
     void capture.start();
@@ -591,10 +600,14 @@ function VoiceFlow({
       onSaved(input.groupId);
       const groupName = groups.find((g) => g.id === input.groupId)?.name ?? result?.groupName ?? "your group";
       setSaved({ id: d?.id, title: input.title, amount: input.amount, groupName, groupId: input.groupId });
+      setAutoSaving(false);
       setPhase("saved");
       haptic.success();
     },
-    onError: (err: any) => Alert.alert("Couldn't save", err?.response?.data?.error ?? "Please try again."),
+    onError: (err: any) => {
+      setAutoSaving(false);
+      Alert.alert("Couldn't save", err?.response?.data?.error ?? "Please try again.");
+    },
   });
 
   const blocked = ambiguousLeft.length > 0 || pendingOutsiders.length > 0 || !!payerProblem || !!plan.problem;
@@ -619,10 +632,39 @@ function VoiceFlow({
   };
 
   const currentGroupName = groups.find((g) => g.id === groupId)?.name ?? result?.groupName ?? "Choose group";
+
+  // Once the group's members are loaded, save straight away — or stop and say
+  // exactly what needs the user. Guessing here would put wrong amounts on
+  // real people's balances.
+  useEffect(() => {
+    if (phase !== "review" || !autoSaving || autoSaveTried.current) return;
+    if (groupId && !groupDetailQuery.data && !groupDetailQuery.isError) return;
+    autoSaveTried.current = true;
+    const reasons: string[] = [];
+    if (!groupId || groupDetailQuery.isError) reasons.push("I couldn't load the group — check it below.");
+    if (result?.status === "needs_confirmation") reasons.push("Some of what I heard didn't fit together.");
+    if (!validAmount) reasons.push("I didn't catch the amount.");
+    for (const [m, r] of pendingMentions) {
+      reasons.push(r.status === "AMBIGUOUS" ? `Which ${m} did you mean?` : `I couldn't find "${m}" in this group or your People.`);
+    }
+    for (const o of pendingOutsiders) reasons.push(`${firstName(o.displayName)} isn't in ${currentGroupName} yet.`);
+    if (payersUnclear && pendingMentions.length === 0) reasons.push("What each person paid doesn't add up to the total.");
+    if (payerProblem) reasons.push(payerProblem);
+    if (splitProblem) reasons.push(splitProblem);
+    if (validAmount && selectedIds.length === 0) reasons.push("Nobody is selected to share this.");
+    if (reasons.length) {
+      setHoldReasons(reasons);
+      setAutoSaving(false);
+      haptic.press();
+      return;
+    }
+    save();
+  }, [phase, autoSaving, groupDetailQuery.data, groupDetailQuery.isError]);
   const inference = result?.groupInference;
   const listening = capture.state === "listening";
   const transcribing = capture.state === "transcribing";
-  const busy = listening || transcribing || phase === "understanding";
+  const busy = listening || transcribing || phase === "understanding" || autoSaving;
+  const reviewing = phase === "review" && !autoSaving;
 
   // ----- Saved -----
   if (phase === "saved" && saved) {
@@ -668,7 +710,7 @@ function VoiceFlow({
   return (
     <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
       {/* ---------- Capture area ---------- */}
-      {phase !== "review" ? (
+      {!reviewing ? (
         <View style={{ alignItems: "center", paddingTop: spacing.md }}>
           <VoiceOrb
             state={listening ? "listening" : busy ? "busy" : "idle"}
@@ -676,7 +718,15 @@ function VoiceFlow({
             onPress={listening ? capture.stop : busy ? undefined : startListening}
           />
           <Text style={styles.orbTitle}>
-            {listening ? "Listening…" : transcribing ? "Transcribing…" : phase === "understanding" ? "Understanding…" : "Tap and say it"}
+            {listening
+              ? "Listening…"
+              : transcribing
+              ? "Transcribing…"
+              : phase === "understanding"
+              ? "Understanding…"
+              : autoSaving
+              ? "Saving…"
+              : "Tap and say it"}
           </Text>
           <Text style={styles.orbSubtitle}>
             {listening
@@ -710,17 +760,6 @@ function VoiceFlow({
 
           {!busy ? (
             <>
-              {!capture.error && !parseError ? (
-                <View style={{ alignSelf: "stretch", marginTop: spacing.xl }}>
-                  <Text style={styles.label}>TRY SAYING</Text>
-                  {EXAMPLES.map((ex) => (
-                    <Pressable key={ex} onPress={() => setTyped(ex)} style={styles.exampleRow}>
-                      <Sparkles color={colors.primary} size={14} />
-                      <Text style={styles.exampleText}>{ex}</Text>
-                    </Pressable>
-                  ))}
-                </View>
-              ) : null}
               <View style={styles.typeRow}>
                 <TextInput
                   style={styles.typeInput}
@@ -746,14 +785,26 @@ function VoiceFlow({
       ) : null}
 
       {/* ---------- Review ---------- */}
-      {phase === "review" && result ? (
+      {reviewing && result ? (
         <View>
           <Pressable style={styles.transcriptBubble} onPress={() => { setTyped(transcript); setPhase("idle"); }}>
             <Text style={styles.transcriptText}>“{transcript}”</Text>
             <Text style={styles.transcriptEdit}>Edit</Text>
           </Pressable>
 
-          {result.status === "needs_confirmation" ? (
+          {holdReasons.length ? (
+            <View style={styles.confirmBanner} accessibilityRole="alert">
+              <AlertCircle color={colors.warningText} size={18} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.confirmBannerTitle}>Not saved yet — one thing to check</Text>
+                {holdReasons.map((r) => (
+                  <Text key={r} style={styles.confirmBannerText}>
+                    • {r}
+                  </Text>
+                ))}
+              </View>
+            </View>
+          ) : result.status === "needs_confirmation" ? (
             <View style={styles.confirmBanner} accessibilityRole="alert">
               <AlertCircle color={colors.warningText} size={18} />
               <View style={{ flex: 1 }}>
@@ -1611,8 +1662,6 @@ const styles = themed(() => ({
   errorText: { flex: 1, fontFamily: fonts.medium, fontSize: 14, color: colors.negativeDark, lineHeight: 20 },
 
   label: { fontFamily: fonts.bold, fontSize: 11, color: colors.textMuted, letterSpacing: 0.8 },
-  exampleRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.borderSubtle },
-  exampleText: { flex: 1, fontFamily: fonts.medium, fontSize: 14, color: colors.textSecondary },
   typeRow: { alignSelf: "stretch", flexDirection: "row", gap: spacing.sm, marginTop: spacing.lg },
   typeInput: {
     flex: 1,
