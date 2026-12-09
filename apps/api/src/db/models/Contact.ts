@@ -36,8 +36,20 @@ const ContactSchema = new Schema<ContactDoc>({
   lastUsedAt: { type: Date },
 });
 
-ContactSchema.index({ ownerUserId: 1, normalizedPhone: 1 }, { unique: true, sparse: true });
-ContactSchema.index({ ownerUserId: 1, normalizedEmail: 1 }, { unique: true, sparse: true });
+// One contact per phone / per email for each owner. These must be *partial*
+// indexes, not sparse: a compound sparse index still indexes every contact
+// (ownerUserId is always set), so all contacts without a phone collide on
+// `normalizedPhone: null` and the second email-only contact fails with E11000.
+export const CONTACT_PHONE_INDEX = "owner_phone_unique";
+export const CONTACT_EMAIL_INDEX = "owner_email_unique";
+ContactSchema.index(
+  { ownerUserId: 1, normalizedPhone: 1 },
+  { name: CONTACT_PHONE_INDEX, unique: true, partialFilterExpression: { normalizedPhone: { $type: "string" } } }
+);
+ContactSchema.index(
+  { ownerUserId: 1, normalizedEmail: 1 },
+  { name: CONTACT_EMAIL_INDEX, unique: true, partialFilterExpression: { normalizedEmail: { $type: "string" } } }
+);
 ContactSchema.index({ ownerUserId: 1, firstName: 1 });
 ContactSchema.index({ ownerUserId: 1, lastUsedAt: -1 });
 
